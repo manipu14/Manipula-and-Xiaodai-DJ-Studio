@@ -1,0 +1,8 @@
+{
+ "clips":[
+  {"id":"A","role":"lead","range":[0,16],"bpm":120,"key":"Am","hook":"first downbeat","energy":4,"assets":["drums","pluck"]},
+  {"id":"B","role":"lead","range":[8,24],"bpm":120,"key":"Am","hook":"pickup before bar 2","energy":4,"assets":["lead"]}
+ ],
+ "seams":[{"from":"A","to":"B","at":16,"tags":["same_groove","gap"],"why":"Matching accents and rests, different envelopes"}],
+ "duration":32,"rests":[[24,28]]
+}

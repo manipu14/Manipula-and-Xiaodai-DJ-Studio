@@ -1,0 +1,12 @@
+.dj-private/
+work/
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.aif*
+*.mid
+*.als
+__pycache__/
+.DS_Store
+EDM混剪偏好.md

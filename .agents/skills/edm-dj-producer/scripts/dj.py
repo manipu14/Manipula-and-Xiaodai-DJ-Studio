@@ -1,0 +1,160 @@
+"""Local transition planner and blind listening bench."""
+import argparse
+import datetime
+import json
+import math
+import random
+import subprocess
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+rules = json.loads((root / 'references/strategies.json').read_text())
+history = Path('.dj-private/history.jsonl')
+
+
+def records():
+    return [json.loads(x) for x in history.read_text().splitlines() if x.strip()] if history.exists() else []
+
+
+def plan(card):
+    clips = {x['id']: x for x in card['clips']}
+    assert len(clips) == len(card['clips']), 'duplicate clip'
+    for x in clips.values():
+        assert all(k in x for k in 'role range bpm key hook energy assets'.split())
+        assert 0 <= x['range'][0] < x['range'][1]
+    end = rest = 0
+    for a, b in sorted(card['rests']):
+        assert 0 <= a < b <= card['duration']
+        rest += max(0, b - max(end, a))
+        end = max(end, b)
+    ratio = rest / card['duration']
+    print(f'休息 {rest:g}s / {ratio:.1%}', '超过25%，复核新长混剪' if ratio > .25 else '')
+    previous = None
+    for s in sorted(card['seams'], key=lambda x: x['at']):
+        assert 0 <= s['at'] <= card['duration'] and s['from'] in clips
+        tags = set(s['tags'])
+        unknown = tags - {v[0] for v in rules.values()}
+        if unknown:
+            raise ValueError(unknown)
+        if clips[s['to']]['role'] == 'bridge':
+            tags.discard('hidden_hook')
+        options = [k for k, v in rules.items() if v[0] in tags and k != 'plain']
+        options.append('plain')
+        if len(options) > 2 and previous == options[0] and previous not in ('pulse','chords','space','hook'):
+            options[0], options[1] = options[1], options[0]
+        previous = options[0]
+        print(s['at'], s['from'], '→', s['to'], s['why'])
+        for label, k in zip(['首试','备选'], options):
+            print(label, k, *rules[k][1:])
+            for h in [r for r in records() if r['strategy'] == k][-3:]:
+                print('复查', h['cue'], h['status'], h['note'])
+
+
+def ff(*args):
+    return subprocess.run(['ffmpeg','-nostdin','-n','-hide_banner','-loglevel','error',*args],
+                          stdout=subprocess.PIPE, check=True, text=True).stdout
+
+
+def meter(path):
+    # loudnorm's input statistics are measured before processing.
+    result = subprocess.run(['ffmpeg','-nostdin','-hide_banner','-i',str(path.resolve()),
+                             '-af','loudnorm=print_format=json','-f','null','-'],
+                            stderr=subprocess.PIPE, check=True, text=True).stderr
+    data, _ = json.JSONDecoder().raw_decode(result[result.rindex('{'):])
+    level, peak = float(data['input_i']), float(data['input_tp'])
+    if not all(map(math.isfinite, (level, peak))):
+        raise ValueError('Silent or too short')
+    return level, peak
+
+
+def shape(path):
+    data = subprocess.check_output(['ffprobe','-v','error','-select_streams','a:0',
+        '-show_entries','stream=sample_rate,channels,duration_ts,time_base','-of','json',str(path.resolve())])
+    stream = json.loads(data)['streams'][0]
+    if 'duration_ts' not in stream:
+        raise ValueError('Use aligned WAV files')
+    return stream
+
+
+def audition(args):
+    paths, out = args.audio, args.out
+    if len(paths) not in ([3] if args.cmd == 'make' else [2,3]):
+        raise ValueError('Expected aligned WAV files')
+    spec = shape(paths[0])
+    if any(shape(p) != spec for p in paths[1:]):
+        raise ValueError('Align lengths, channels and sample rates first')
+    out.mkdir(parents=True, exist_ok=False)
+    if args.cmd == 'make':
+        bed, old, new = paths
+        paths = [bed, out/'fixed.wav', out/'morph.wav']
+        for i in [1,2]:
+            inputs = ['-i',str(bed.resolve()),'-i',str(old.resolve())]
+            graph = '[0:a][1:a]'
+            if i == 2:
+                inputs.extend(['-i',str(new.resolve())])
+                graph = f'[1:a][2:a]acrossfade=ns={spec["duration_ts"]}[voice];[0:a][voice]'
+            ff(*inputs,'-filter_complex',graph+'amix=inputs=2:normalize=0','-c:a','pcm_f32le',str(paths[i]))
+    stats = [meter(p) for p in paths]
+    target = min([-16] + [level - peak - 1.5 for level, peak in stats])
+    order = list(range(len(paths)))
+    random.SystemRandom().shuffle(order)
+    key = {}
+    html = """<!doctype html><meta charset=utf-8><title>DJ Studio</title>
+<style>body{margin:10vh auto;max-width:640px;background:#111826;color:#fafafa;font:18px system-ui}
+button{font:inherit;padding:12px;margin:5px;border:0;border-radius:8px;background:#9bf5d1}
+audio{width:100%}</style><h1>Manipula &amp; XIAODAI</h1>
+<p>先跟拍，再听尾字和新主角。记下第一次认出的秒数。</p>
+<audio id="player" controls loop src="1.wav"></audio><p id="label">1</p>
+<script>function pick(n){const p=document.querySelector('audio'),t=p.currentTime;
+p.src=n+'.wav'; p.currentTime=t; p.play();document.querySelector('#label').textContent=n}</script>"""
+    for n, i in enumerate(order, 1):
+        dest = out / f'{n}.wav'
+        ff('-i',str(paths[i].resolve()),'-map_metadata','-1','-af',f'volume={target-stats[i][0]}dB',
+           '-c:a','pcm_s24le',str(dest))
+        level, peak = meter(dest)
+        if abs(level-target) > .3 or peak > -1 or shape(dest) != spec:
+            raise ValueError('Check output level, peak or duration')
+        key[n] = dict(source=paths[i].name, variant='ABC'[i], LUFS=level, dBTP=peak)
+        html += f'<button onclick="pick({n})">试听 {n}</button>'
+    html += '<p>已记下听感？ <a style="color:#9bf5d1" href="key.json">查看对应版本</a></p>'
+    (out/'key.json').write_text(json.dumps(key, ensure_ascii=False, indent=2))
+    (out/'index.html').write_text(html)
+    print(out/'index.html', round(target,2), 'LUFS · pending review')
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    sub = parser.add_subparsers(dest='cmd',required=True)
+    sub.add_parser('start')
+    sub.add_parser('plan').add_argument('card',type=Path)
+    log = sub.add_parser('log')
+    log.add_argument('cue')
+    log.add_argument('strategy',choices=rules)
+    log.add_argument('status',choices=['idea','tested','revise','accepted'])
+    log.add_argument('note')
+    for name in ['compare','make']:
+        p = sub.add_parser(name)
+        p.add_argument('out',type=Path)
+        p.add_argument('audio',nargs='+',type=Path)
+    args = parser.parse_args()
+    if args.cmd == 'start':
+        print('DJ Studio v1.0 |',len(rules),'strategies |',len(records()),'notes')
+        if Path('EDM混剪偏好.md').exists():
+            print('先读 EDM混剪偏好.md')
+        for h in records()[-6:]:
+            print(*h.values())
+        print('备料 → plan → make/compare → 上下文试听 → log')
+    elif args.cmd == 'plan':
+        plan(json.loads(args.card.read_text()))
+    elif args.cmd == 'log':
+        history.parent.mkdir(exist_ok=True,parents=True)
+        row = dict(vars(args),date=datetime.datetime.now().astimezone().isoformat())
+        del row['cmd']
+        with history.open('a') as f:
+            print(json.dumps(row,ensure_ascii=False),file=f)
+    else:
+        audition(args)
+
+
+if __name__ == '__main__':
+    main()

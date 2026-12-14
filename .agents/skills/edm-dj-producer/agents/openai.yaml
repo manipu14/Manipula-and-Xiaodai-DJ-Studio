@@ -1,0 +1,4 @@
+interface:
+  display_name: "EDM DJ 小呆制作台"
+  short_description: "分析混剪素材，按接缝选择策略，制作等响候选并回查历史听评"
+  default_prompt: "用 $edm-dj-producer 按现有工程和试听反馈制作混剪候选。"
