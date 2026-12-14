@@ -1,5 +1,7 @@
 # 整曲六阶段验收
 
+**v1.3** 定好 scope 后运行 `DJ music D`，按[逐段回听](music.md)在 audit 前完成 music.json，qa 时填 qa.json 的 music。开头、段内、独唱和附加层独立检查，接缝仍走原流程。已用旧版通过 prep 的目录保留原证据，新增 music.json 即可在 audit 前接入。已过 audit 的旧版留作对照，新修订另建目录。
+
 从工程根执行，DJ 指 python3 -B .agents/skills/edm-dj-producer/scripts/dj.py。D 为本机 .dj-private 下的新任务目录。每步只写当前 JSON，再运行 DJ gate D 阶段名。所有文件路径相对工程根或绝对。以下是字段说明。ID、时间标签和编号用字符串，秒数为数字。开工先确定 scope.json，包含 version、limit（含尾音秒数）、ids（全部主段 ID）、focus（本人点名和制作人判断有风险的接缝标签）。不因重排删掉旧问题。保留旧版。相同输入可复查，已过关的输入变更则另建修订目录，复用未改的证据重新过关，不复制 pass。只做局部对照可用普通 compare，转入全曲须走盲听。
 
 1. prep.json 的 clips 按 ID 建对象。每段填 sources（原曲和分轨路径数组）、cut（已切带余量 WAV）、in/out（源秒）、bpm、energy、beat（强拍弱起与半倍速）、harmony、hook、stems、phrase（可入可出位置与理由）。无把握写具体未决和规避方法。alternates 按 focus 标签填 {"path":"备选素材路径","fit":"听到的风格联系与两边接法"}。缺原曲说明替补身份及依据。

@@ -1,6 +1,7 @@
 """Local evidence checks. Run from project root. No media is uploaded."""
 import hashlib, json, subprocess, datetime
 from pathlib import Path
+import music
 
 stages = ['prep','design','trials','listen','review','audit','render','qa','close']
 
@@ -37,7 +38,7 @@ def check(args, dj):
         else:
             require(stage==target, '请先完成 '+stage)
             with dest.open('x') as f:
-                json.dump(dict(time=datetime.datetime.now().astimezone().isoformat(),files=hashes),f,indent=2)
+                json.dump(dict(workflow='1.3',time=datetime.datetime.now().astimezone().isoformat(),files=hashes),f,indent=2)
         if stage==target:
             print('PASS',stage, dest,'仅核证据，待本人听评')
             return True
@@ -59,6 +60,9 @@ def check(args, dj):
         fields(alt,'fit')
         file(alt['path'])
     if stamp('prep'): return
+    # Let projects that already passed prep under v1.2 opt in without invalidating that stamp.
+    musical = (json.loads((base/'prep.pass').read_text()).get('workflow')=='1.3'
+               or (base/'music.json').exists() or 'musicChecks' in cfg)
 
     d = read('design')
     orders = d['orders']
@@ -132,17 +136,23 @@ def check(args, dj):
         require(r['pick'] in key and r['pass'] is True,'重新试接 '+k)
         dj.shape(file(r['audio']))
     if stamp('review'): return
+    def pair(before,after,k):
+        require(dj.shape(before)==dj.shape(after),'前后同窗须对齐 '+k)
+        def pcm(path):
+            return subprocess.check_output(['ffmpeg','-nostdin','-v','error','-i',str(path.resolve()),
+                '-map','0:a:0','-c:a','pcm_s24le','-f','hash','-hash','sha256','-'])
+        fingerprints = frozenset([pcm(before),pcm(after)])
+        require(len(fingerprints)==2,'前后音频未改 '+k)
+        return fingerprints
     audit = read('audit')
     for k in trials:
         a = audit[k]
         fields(a,'at diagnosis change recheck')
         require(a['resolved'] is True,'仍有问题，回到试接 '+k)
         before,after = file(a['before']),file(a['after'])
-        require(dj.shape(before)==dj.shape(after),'前后同窗须对齐 '+k)
-        def pcm(path):
-            return subprocess.check_output(['ffmpeg','-nostdin','-v','error','-i',str(path.resolve()),
-                '-map','0:a:0','-f','s24le','-'])
-        require(pcm(before)!=pcm(after),'前后音频未改 '+k)
+        pair(before,after,k)
+    if musical:
+        music.audit(read('music'),cfg,file,dj,pair)
     if stamp('audit'): return
     if target=='render':
         require(args.command,'render 后需 -- 命令')
@@ -162,6 +172,8 @@ def check(args, dj):
     level,peak = dj.meter(p)
     require(0<seconds<=cfg['limit'] and peak<=0,'全曲时长或峰值超限')
     require(qa['openIssues']==[],'仍有未修问题，不能交付')
+    if musical:
+        music.qa(qa['music'],card,seconds)
     require(set(qa['seams'])==set(ids_by_seam),'须从最终母带逐缝复听')
     for i in ids_by_seam:
         r = qa['seams'][i]

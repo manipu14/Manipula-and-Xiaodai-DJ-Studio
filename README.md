@@ -33,6 +33,18 @@ For full mixes, run the gates in order. Prepare the required evidence before eac
 prep → design → trials → listen → review → audit → render → qa → close
 ```
 
+## Listen inside each section
+
+Use the [section review guide](.agents/skills/edm-dj-producer/references/music.md) to compare the earliest demo with the same phrase in the new mix, even if it moved. Pick both start times by ear. This example compares 12 seconds beginning at 3.5 and 95.25 seconds. The command resamples both excerpts and matches their loudness. It leaves source audio untouched.
+
+```sh
+python3 -B "$dj" match .dj-private/Hook 12 demo.wav 3.5 mix.wav 95.25
+# After creating the session scope, select only the trials this project needs.
+python3 -B "$dj" music "$task" --refs .dj-private/demos.json --require weave bridge mute outside
+```
+
+The optional demo index maps section IDs to audio paths. For this example, compare a vocal handoff with a clean entrance, a third-song bridge with a direct transition, and a suspect added layer with its muted version. Audition material beyond the original pool and record the source and decision. Keep the simplest treatment that works. Reconsider an unchanged solo after four to six sung lines and let a strong phrase finish. Record the intro, ending and each section in music.json before audit. Recheck those decisions against actual master timestamps in qa.json. The private audio and listening notes stay local.
+
 ## Run a standalone listening test
 
 Supply three aligned PCM WAV files of identical length, sample rate and channel count. Print the same MIDI phrase with two sounds, without the backing track. Trim the full test to the intended transition window.
@@ -55,6 +67,8 @@ python3 -B "$dj" start
 Use idea for proposals, tested for trials, revise for requested changes and accepted only for explicit approval. [Example listening notes](.agents/skills/edm-dj-producer/references/history.example.jsonl) illustrate the record format. Keep actual history, source files and audition folders under .dj-private/ on your own machine. Review files individually before sharing.
 
 ## Changelog
+
+2026-12-14 · v1.3 adds seven arrangement strategies, matched excerpts from different start times, section reviews and master timestamp checks.
 
 2026-12-14 · v1.2 adds source phrase auditions, full-mix checks for recurring issues, before-and-after review and master verification.
 

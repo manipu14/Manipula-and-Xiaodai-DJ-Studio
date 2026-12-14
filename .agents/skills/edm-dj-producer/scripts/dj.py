@@ -5,6 +5,7 @@ import json
 import math
 import random
 import subprocess
+import tempfile
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
@@ -30,8 +31,10 @@ def plan(card):
     ratio = rest / card['duration']
     print(f'休息 {rest:g}s / {ratio:.1%}', '超过25%，复核新长混剪' if ratio > .25 else '')
     previous = None
-    for s in sorted(card['seams'], key=lambda x: x['at']):
-        assert 0 <= s['at'] <= card['duration'] and s['from'] in clips
+    history_rows = records()
+    moments = [dict(m, **{'from':m['id'], 'to':m['id']}) for m in card.get('moments',[])]
+    for s in sorted(card['seams'] + moments, key=lambda x: x['at']):
+        assert 0 <= s['at'] <= card['duration'] and s['from'] in clips and s['to'] in clips
         tags = set(s['tags'])
         unknown = tags - {v[0] for v in rules.values()}
         if unknown:
@@ -42,11 +45,14 @@ def plan(card):
         options.append('plain')
         if len(options) > 2 and previous == options[0] and previous not in ('pulse','chords','space','hook'):
             options[0], options[1] = options[1], options[0]
-        previous = options[0]
-        print(s['at'], s['from'], '→', s['to'], s['why'])
+        if s['from'] == s['to']:
+            print(s['at'], '段内', s['from'], s['why'])
+        else:
+            previous = options[0]
+            print(s['at'], s['from'], '→', s['to'], s['why'])
         for label, k in zip(['首试','备选'], options):
             print(label, k, *rules[k][1:])
-            for h in [r for r in records() if r['strategy'] == k][-3:]:
+            for h in [r for r in history_rows if r['strategy'] == k][-3:]:
                 print('复查', h['cue'], h['status'], h['note'])
 
 
@@ -124,6 +130,32 @@ p.src=n+'.wav'; p.currentTime=t; p.play();document.querySelector('#label').textC
     print(out/'index.html', round(target,2), 'LUFS · pending review')
 
 
+def match(args):
+    """Cut the same listening window around manually identified musical anchors."""
+    rate = 44100
+    if not all(math.isfinite(v) and v >= 0 for v in (args.seconds,args.start_a,args.start_b)):
+        raise ValueError('要用有限的非负秒数')
+    samples = round(rate*args.seconds)
+    if samples < rate//2:
+        raise ValueError('等响试听至少半秒')
+    if args.out.exists():
+        raise FileExistsError(args.out)
+    with tempfile.TemporaryDirectory() as tmp:
+        args.audio = []
+        for name,path,at in [('reference',args.reference,args.start_a),('current',args.current,args.start_b)]:
+            p = Path(tmp)/(name+'.wav')
+            ff('-ss',str(at),'-i',str(path.resolve()),'-map','0:a:0','-vn',
+               '-af',f'aresample={rate},atrim=end_sample={samples},asetpts=PTS-STARTPTS',
+               '-ac','2','-c:a','pcm_f32le',str(p))
+            if shape(p)['duration_ts'] != samples:
+                raise ValueError('试听窗越界，请重新找锚点或缩短两边同一窗口 '+name)
+            args.audio.append(p)
+        audition(args)
+        sources = dict(reference=str(args.reference), startA=args.start_a, current=str(args.current),
+                       startB=args.start_b, seconds=samples/rate)
+        (args.out/'sources.json').write_text(json.dumps(sources,ensure_ascii=False,indent=2))
+
+
 def main():
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest='cmd',required=True)
@@ -132,6 +164,19 @@ def main():
     for key in ('folder','cuts','out'):
         ctx.add_argument(key,type=Path)
     sub.add_parser('plan').add_argument('card',type=Path)
+    import music
+    m = sub.add_parser('music', help='从 scope 生成逐段自审卡，保留已有记录')
+    m.add_argument('folder',type=Path)
+    m.add_argument('--refs',type=Path)
+    m.add_argument('--require',choices=music.checks,nargs='+',default=[])
+    m = sub.add_parser('match', help='从样板和新版不同起点提取同长等响试听窗')
+    m.add_argument('--blind',action='store_true')
+    m.add_argument('out',type=Path)
+    m.add_argument('seconds',type=float)
+    m.add_argument('reference',type=Path)
+    m.add_argument('start_a',type=float)
+    m.add_argument('current',type=Path)
+    m.add_argument('start_b',type=float)
     log = sub.add_parser('log')
     log.add_argument('cue')
     log.add_argument('strategy',choices=rules)
@@ -148,6 +193,11 @@ def main():
     gate.add_argument('stage',choices=gates.stages)
     gate.add_argument('command',nargs=argparse.REMAINDER)
     args = parser.parse_args()
+    if args.cmd in ('music','match'):
+        try:
+            return music.new(args) if args.cmd=='music' else match(args)
+        except (OSError, ValueError, KeyError, TypeError, IndexError, subprocess.CalledProcessError) as exc:
+            parser.error('BLOCK '+args.cmd+' '+str(exc))
     if args.cmd == 'context':
         import context
         return context.build(args)
@@ -158,11 +208,14 @@ def main():
         except (OSError, ValueError, KeyError, TypeError, AssertionError, IndexError, subprocess.CalledProcessError) as exc:
             parser.error('BLOCK '+args.stage+' '+str(exc))
     if args.cmd == 'start':
-        print('DJ Studio v1.2 |',len(rules),'strategies |',len(records()),'notes')
+        rows = records()
+        print('DJ Studio v1.3 |',len(rules),'strategies |',len(rows),'notes')
         if Path('EDM混剪偏好.md').exists():
             print('先读 EDM混剪偏好.md')
-        for h in records()[-6:]:
+        for h in [r for r in rows[:-6] if r['status']=='revise'][-6:] + rows[-6:]:
             print(*h.values())
+        print('读 references/music.md，DJ music 目录 [--refs 样板索引.json] [--require weave bridge mute outside]。')
+        print('先听开场、原小样和段内剪口，独放四至六句时判断发展。逐轨静音对听。DJ match 新目录 秒数 样板 起秒 本版 起秒。')
         print('先拆必留动机，听前曲后续和后曲前奏。DJ context 任务目录 cuts.json 新目录。再试不同编排，完整听桥两端。')
         print('整曲必走 gate 目录 prep → design → trials → listen → review → audit → render -- 命令 → qa → close，见 references/gates.md')
     elif args.cmd == 'plan':

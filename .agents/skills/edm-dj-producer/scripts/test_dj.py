@@ -32,6 +32,12 @@ with tempfile.TemporaryDirectory() as tmp:
     card['seams'][0]['tags'] = ['hidden_hook']
     (folder/'test.json').write_text(json.dumps(card))
     assert '首试 plain' in run('plan','test.json')
+    assert '首试 opening' in run('plan',example)
+    for tag,choice in [('same_song','handoff'),('interlock','weave'),('foreign_layer','strip'),
+                       ('static_solo','develop'),('weaker_demo','restore'),('detour','bridge')]:
+        card['moments'][0]['tags']=[tag]
+        (folder/'test.json').write_text(json.dumps(card))
+        assert '首试 '+choice in run('plan','test.json')
     for i, freq in enumerate([110,330,660,880]):
         subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i',
                         f'sine=f={freq}:d={1 if i == 3 else 2}',f'{i}.wav'],cwd=folder,check=True)
@@ -39,6 +45,14 @@ with tempfile.TemporaryDirectory() as tmp:
     run('compare','pair','0.wav','1.wav')
     run('compare','pair','0.wav','1.wav',ok=False)
     run('compare','bad','0.wav','3.wav',ok=False)
+    subprocess.run(['ffmpeg','-v','error','-i','1.wav','-ar','48000','-ac','2','alt.wav'],cwd=folder,check=True)
+    run('match','--blind','anchor','1.2','0.wav','0.25','alt.wav','0.7')
+    assert (folder/'anchor/.blind.json').exists() and not (folder/'anchor/key.json').exists()
+    assert json.loads((folder/'anchor/sources.json').read_text())['startB']==0.7
+    run('match','anchor','1','0.wav','0','alt.wav','0',ok=False)
+    for begin in ('-1','nan','1.4'):
+        run('match','overflow','1','0.wav',begin,'alt.wav','0',ok=False)
+        assert not (folder/'overflow').exists()
     key = json.loads((folder/'mix/key.json').read_text())
     assert sorted(v['variant'] for v in key.values()) == list('ABC')
     assert all((folder/f'mix/{n}.wav').is_file() for n in key)
@@ -50,7 +64,7 @@ with tempfile.TemporaryDirectory() as tmp:
     def gate(stage,*args,ok=True):
         return run('gate','.',stage,*args,ok=ok)
 
-    save('scope',dict(ids=['A','B'],limit=40,focus=['00:10'],version='check_v1',allSeams=True))
+    save('scope',dict(ids=['A','B'],limit=40,focus=['00:10'],version='check_v1',allSeams=True,musicChecks=['mute']))
     render=['--',sys.executable,'-c',"from pathlib import Path;Path('started').touch()"]
     gate('render',*render,ok=False)
     assert not (folder/'started').exists()
@@ -86,7 +100,34 @@ with tempfile.TemporaryDirectory() as tmp:
     gate('audit',ok=False)
     audit['after']='1.wav'
     save('audit',{'00:10':audit})
+    gate('audit',ok=False)
+    save('refs',dict(A='0.wav'))
+    run('music','.', '--refs','refs.json','--require','weave','bridge','outside')
+    run('music','.',ok=False)
+    data=json.loads((folder/'music.json').read_text())
+    assert data['sections']['A']['reference']=='0.wav'
+    data.update(opening='pickup',ending='release')
+    for row in data['sections'].values():
+        row.update(hook='reprise',soloLines=4,inside='aligned',layers='dry')
+    data['tests']={k:dict(before=f'{i}.wav',after=f'{(i+1)%3}.wav',heard='release') for i,k in enumerate(['weave','bridge','mute'])}
+    data['outside']=[dict(song='sample',source='studio',fit='beat',decision='skip')]
+    save('music',data)
+    gate('audit',ok=False)
+    data['sections']['B'].update(noReference='new part',soloLines=8)
+    save('music',data)
+    gate('audit',ok=False)
+    data['sections']['B']['turn']='last two phrases resolve'
+    for invalid in [dict(tests={}),dict(outside=[]),dict(opening='待听'),dict(sections={}),
+                    dict(tests=dict(data['tests'],mute=data['tests']['weave'])),
+                    dict(tests=dict(data['tests'],mute=dict(before='0.wav',after='0.wav',heard='same')))]:
+        save('music',dict(data,**invalid))
+        gate('audit',ok=False)
+    save('music',data)
     gate('audit')
+    save('music',dict(data,ending='changed later'))
+    gate('render',*render,ok=False)
+    assert not (folder/'started').exists()
+    save('music',data)
     gate('render',*render)
     assert (folder/'started').exists()
     qa=dict(master='2.wav',cue='card.json',fullListen='0-2',energy='3',coverage='A B',checks={'00:10':'done'},openIssues=['rush'],seams={})
@@ -97,10 +138,16 @@ with tempfile.TemporaryDirectory() as tmp:
     gate('qa',ok=False)
     qa['seams']['1']=dict(start=0,end=2,pulse='steady',bridge='two bars',neighbors='clear',**{'pass':True})
     save('qa',qa)
+    gate('qa',ok=False)
+    qa['music']=dict(opening='drums',ending='decay',sections=dict(A=dict(at=.25,heard='clear'),B=dict(at=.5,heard='answer')))
+    save('qa',qa)
+    gate('qa',ok=False)
+    qa['music']['sections']['B']['at']=1.25
+    save('qa',qa)
     gate('qa')
     gate('close',ok=False)
     run('log','check_v1 00:10 A','pulse','tested','stable')
     gate('close')
     save('listen',{})
     gate('render',*render,ok=False)
-    print('PASS staged render, blind notes, evidence changes and close')
+    print('PASS staged render, blind notes, music trials, master timestamps, evidence changes and close')
