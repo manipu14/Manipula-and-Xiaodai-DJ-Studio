@@ -117,7 +117,9 @@ p.src=n+'.wav'; p.currentTime=t; p.play();document.querySelector('#label').textC
         key[n] = dict(source=paths[i].name, variant='ABC'[i], LUFS=level, dBTP=peak)
         html += f'<button onclick="pick({n})">试听 {n}</button>'
     html += '<p>已记下听感？ <a style="color:#9bf5d1" href="key.json">查看对应版本</a></p>'
-    (out/'key.json').write_text(json.dumps(key, ensure_ascii=False, indent=2))
+    if args.blind:
+        html = html.split('<p>已记下')[0] + '<p>先提交编号听感，再用 gate listen 揭晓。</p>'
+    (out/('.blind.json' if args.blind else 'key.json')).write_text(json.dumps(key, ensure_ascii=False, indent=2))
     (out/'index.html').write_text(html)
     print(out/'index.html', round(target,2), 'LUFS · pending review')
 
@@ -126,6 +128,9 @@ def main():
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest='cmd',required=True)
     sub.add_parser('start')
+    ctx = sub.add_parser('context')
+    for key in ('folder','cuts','out'):
+        ctx.add_argument(key,type=Path)
     sub.add_parser('plan').add_argument('card',type=Path)
     log = sub.add_parser('log')
     log.add_argument('cue')
@@ -134,16 +139,32 @@ def main():
     log.add_argument('note')
     for name in ['compare','make']:
         p = sub.add_parser(name)
+        p.add_argument('--blind',action='store_true')
         p.add_argument('out',type=Path)
         p.add_argument('audio',nargs='+',type=Path)
+    import gates
+    gate = sub.add_parser('gate')
+    gate.add_argument('folder',type=Path)
+    gate.add_argument('stage',choices=gates.stages)
+    gate.add_argument('command',nargs=argparse.REMAINDER)
     args = parser.parse_args()
+    if args.cmd == 'context':
+        import context
+        return context.build(args)
+    if args.cmd == 'gate':
+        import sys
+        try:
+            return gates.check(args,sys.modules[__name__])
+        except (OSError, ValueError, KeyError, TypeError, AssertionError, IndexError, subprocess.CalledProcessError) as exc:
+            parser.error('BLOCK '+args.stage+' '+str(exc))
     if args.cmd == 'start':
-        print('DJ Studio v1.0 |',len(rules),'strategies |',len(records()),'notes')
+        print('DJ Studio v1.2 |',len(rules),'strategies |',len(records()),'notes')
         if Path('EDM混剪偏好.md').exists():
             print('先读 EDM混剪偏好.md')
         for h in records()[-6:]:
             print(*h.values())
-        print('备料 → plan → make/compare → 上下文试听 → log')
+        print('先拆必留动机，听前曲后续和后曲前奏。DJ context 任务目录 cuts.json 新目录。再试不同编排，完整听桥两端。')
+        print('整曲必走 gate 目录 prep → design → trials → listen → review → audit → render -- 命令 → qa → close，见 references/gates.md')
     elif args.cmd == 'plan':
         plan(json.loads(args.card.read_text()))
     elif args.cmd == 'log':
