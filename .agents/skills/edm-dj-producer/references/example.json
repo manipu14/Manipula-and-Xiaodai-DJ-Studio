@@ -4,6 +4,11 @@
   {"id":"B","role":"lead","range":[8,24],"bpm":120,"key":"Am","hook":"pickup before bar 2","energy":4,"assets":["lead"]}
  ],
  "seams":[{"from":"A","to":"B","at":16,"tags":["same_groove","gap"],"why":"Matching accents and rests, different envelopes"}],
- "moments":[{"id":"A","at":0,"tags":["cold_chorus"],"why":"First hook arrives before the groove is established"}],
+ "moments":[
+  {"id":"A","at":0,"tags":["cold_chorus"],"why":"First hook arrives before the groove is established"},
+  {"id":"A","at":8,"tags":["double_drums","lost_pulse"],"why":"Added kick flams against the acoustic attack"},
+  {"id":"B","at":20,"tags":["tempo_drift"],"why":"Claps fall progressively later than the backing track"},
+  {"id":"B","at":27,"tags":["lost_arc"],"why":"The answer was cut before the returning chorus"}
+ ],
  "duration":32,"rests":[[24,28]]
 }

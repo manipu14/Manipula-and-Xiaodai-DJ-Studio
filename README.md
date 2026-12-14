@@ -45,6 +45,19 @@ python3 -B "$dj" music "$task" --refs .dj-private/demos.json --require weave bri
 
 The optional demo index maps section IDs to audio paths. For this example, compare a vocal handoff with a clean entrance, a third-song bridge with a direct transition, and a suspect added layer with its muted version. Audition material beyond the original pool and record the source and decision. Keep the simplest treatment that works. Reconsider an unchanged solo after four to six sung lines and let a strong phrase finish. Record the intro, ending and each section in music.json before audit. Recheck those decisions against actual master timestamps in qa.json. The private audio and listening notes stay local.
 
+## Check timing and delivery
+
+Record transition feedback in `scope.focus` and problems inside a section in `scope.inside`. When a revision changes the duration, find the original lyric or drum hit in the new audio and check the new transition separately. Compare the length of each main section with the previous edit, excluding standalone bridges.
+
+Pair the same beat in the reference and the edit near the start, middle and end. Save the times in seconds, for example `[[0,0.080],[4,4.095],[8,8.110]]`. These hits land 80, 95 and 110 ms late. Check for doubled drums, a missing last beat, a constant offset or growing drift. Keep deliberate pickups and swing. The timing command reports offsets without moving the audio.
+
+```sh
+python3 -B "$dj" timing .dj-private/pairs.json
+python3 -B "$dj" verify master.wav listen.mp3 --frames 5292000 --copy deliver.mp3
+```
+
+Take the expected frame count from the arrangement including its tail. The example uses 120 seconds at 44.1 kHz. Omit `--copy` when auditioning the exact file for delivery. The verifier decodes both files to the end. Record actual listening intervals in `qa.delivery.windows` and listen through the last note. The close step compares the delivery file with the audition by SHA-256. Deliver MP3 by default and keep the master local.
+
 ## Run a standalone listening test
 
 Supply three aligned PCM WAV files of identical length, sample rate and channel count. Print the same MIDI phrase with two sounds, without the backing track. Trim the full test to the intended transition window.
@@ -67,6 +80,8 @@ python3 -B "$dj" start
 Use idea for proposals, tested for trials, revise for requested changes and accepted only for explicit approval. [Example listening notes](.agents/skills/edm-dj-producer/references/history.example.jsonl) illustrate the record format. Keep actual history, source files and audition folders under .dj-private/ on your own machine. Review files individually before sharing.
 
 ## Changelog
+
+2026-12-14 · v1.4 adds beat comparisons, separate checks for feedback inside a section, section length reviews and verification of the audio delivered to the listener. Existing v1.2 and v1.3 sessions retain their original checks.
 
 2026-12-14 · v1.3 adds seven arrangement strategies, matched excerpts from different start times, section reviews and master timestamp checks.
 

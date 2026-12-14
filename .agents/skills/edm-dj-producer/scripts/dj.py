@@ -43,7 +43,8 @@ def plan(card):
             tags.discard('hidden_hook')
         options = [k for k, v in rules.items() if v[0] in tags and k != 'plain']
         options.append('plain')
-        if len(options) > 2 and previous == options[0] and previous not in ('pulse','chords','space','hook'):
+        priority = ('unstack','bar','drift','pulse','chords','space','hook','reprise')
+        if len(options) > 2 and previous == options[0] and previous not in priority:
             options[0], options[1] = options[1], options[0]
         if s['from'] == s['to']:
             print(s['at'], '段内', s['from'], s['why'])
@@ -165,6 +166,14 @@ def main():
         ctx.add_argument(key,type=Path)
     sub.add_parser('plan').add_argument('card',type=Path)
     import music
+    t = sub.add_parser('timing', help='按配对的参照拍和实测拍计算早晚，不移动音频')
+    t.add_argument('pairs',type=Path)
+    v = sub.add_parser('verify', help='完整解码母带和试听件，核时间线帧数和交付副本')
+    v.add_argument('master',type=Path)
+    v.add_argument('heard',type=Path)
+    v.add_argument('--frames',required=True,type=int)
+    v.add_argument('--copy',type=Path)
+    v.add_argument('--format',default='mp3')
     m = sub.add_parser('music', help='从 scope 生成逐段自审卡，保留已有记录')
     m.add_argument('folder',type=Path)
     m.add_argument('--refs',type=Path)
@@ -193,8 +202,13 @@ def main():
     gate.add_argument('stage',choices=gates.stages)
     gate.add_argument('command',nargs=argparse.REMAINDER)
     args = parser.parse_args()
-    if args.cmd in ('music','match'):
+    if args.cmd in ('music','match','timing','verify'):
         try:
+            if args.cmd=='timing':
+                return music.timing(json.loads(args.pairs.read_text()))
+            if args.cmd=='verify':
+                import delivery
+                return delivery.verify(args)
             return music.new(args) if args.cmd=='music' else match(args)
         except (OSError, ValueError, KeyError, TypeError, IndexError, subprocess.CalledProcessError) as exc:
             parser.error('BLOCK '+args.cmd+' '+str(exc))
@@ -209,13 +223,15 @@ def main():
             parser.error('BLOCK '+args.stage+' '+str(exc))
     if args.cmd == 'start':
         rows = records()
-        print('DJ Studio v1.3 |',len(rules),'strategies |',len(rows),'notes')
+        print('DJ Studio v1.4 |',len(rules),'strategies |',len(rows),'notes')
         if Path('EDM混剪偏好.md').exists():
             print('先读 EDM混剪偏好.md')
         for h in [r for r in rows[:-6] if r['status']=='revise'][-6:] + rows[-6:]:
             print(*h.values())
         print('读 references/music.md，DJ music 目录 [--refs 样板索引.json] [--require weave bridge mute outside]。')
-        print('先听开场、原小样和段内剪口，独放四至六句时判断发展。逐轨静音对听。DJ match 新目录 秒数 样板 起秒 本版 起秒。')
+        print('先听开场、原小样与上版。四至六句只提醒检查无变化的独放，保护段落发展。DJ match 新目录 秒数 样板 起秒 本版 起秒。')
+        print('接缝列 focus，段内反馈另列 inside。查双鼓、末拍、前中后漂移。DJ timing 配对拍点.json。改长短后按同一句回找。')
+        print('母带和实际试听件解码到尾。DJ verify 母带.wav 试听.mp3 --frames 时间线帧数 [--copy 交付.mp3]。默认只交 MP3。')
         print('先拆必留动机，听前曲后续和后曲前奏。DJ context 任务目录 cuts.json 新目录。再试不同编排，完整听桥两端。')
         print('整曲必走 gate 目录 prep → design → trials → listen → review → audit → render -- 命令 → qa → close，见 references/gates.md')
     elif args.cmd == 'plan':

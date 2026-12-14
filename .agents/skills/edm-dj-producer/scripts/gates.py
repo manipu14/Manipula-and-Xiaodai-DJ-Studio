@@ -24,6 +24,10 @@ def digest(path):
 def check(args, dj):
     base, target = args.folder, args.stage
     hashes = {}
+    first = base/'prep.pass'
+    workflow = json.loads(first.read_text()).get('workflow','1.2') if first.exists() else '1.4'
+    require(workflow in ('1.2','1.3','1.4'),'无法识别流程版本，请先核对 prep.pass')
+    modern = workflow=='1.4'
     def file(name):
         p = Path(name)
         require(p.is_file() and p.stat().st_size, '缺文件 '+str(p))
@@ -38,14 +42,18 @@ def check(args, dj):
         else:
             require(stage==target, '请先完成 '+stage)
             with dest.open('x') as f:
-                json.dump(dict(workflow='1.3',time=datetime.datetime.now().astimezone().isoformat(),files=hashes),f,indent=2)
+                json.dump(dict(workflow=workflow,time=datetime.datetime.now().astimezone().isoformat(),files=hashes),f,indent=2)
         if stage==target:
             print('PASS',stage, dest,'仅核证据，待本人听评')
             return True
 
     cfg = read('scope')
     ids, focus = cfg['ids'], cfg['focus']
-    require(len(set(ids))==len(ids)>=2 and focus and len(set(focus))==len(focus) and cfg['limit']>0,'核范围')
+    inside = cfg.get('inside',[]) if modern else []
+    labels = focus+inside
+    require(len(set(ids))==len(ids)>=2 and labels and len(set(labels))==len(labels)
+            and all(isinstance(k,str) and k.strip() for k in labels) and cfg['limit']>0,
+            '核范围，接缝 focus 和段内 inside 的标签须唯一')
     prep = read('prep')
     require(set(prep['clips'])==set(ids),'逐段备齐 '+str(ids))
     for k,c in prep['clips'].items():
@@ -61,7 +69,7 @@ def check(args, dj):
         file(alt['path'])
     if stamp('prep'): return
     # Let projects that already passed prep under v1.2 opt in without invalidating that stamp.
-    musical = (json.loads((base/'prep.pass').read_text()).get('workflow')=='1.3'
+    musical = (modern or workflow=='1.3'
                or (base/'music.json').exists() or 'musicChecks' in cfg)
 
     d = read('design')
@@ -80,7 +88,7 @@ def check(args, dj):
     for s in card['seams']:
         fields(s,'why main reject')
         require(s['main'] in dj.rules,'策略 ID 未识别')
-    for k in focus:
+    for k in labels:
         fields(d['fixes'],k)
     sweep = read('sweep')
     fields(sweep,'problem test')
@@ -97,10 +105,12 @@ def check(args, dj):
     require(set(focus)<=assigned,'重点未关联实际接缝')
     if cfg.get('allSeams'):
         require(len(assigned)==len(ids_by_seam),'全曲返工须逐缝独立对照')
+    require(not assigned.intersection(inside),'段内听点须独立于换歌接缝')
+    assigned.update(inside)
     if stamp('design'): return
 
     trials = read('trials')
-    require(assigned==set(trials),'每个待改接缝须对应实际对照')
+    require(assigned==set(trials),'接缝与段内听点均须独立对照 '+str(sorted(assigned ^ set(trials))))
     keys = {}
     used = set()
     for k,r in trials.items():
@@ -152,7 +162,7 @@ def check(args, dj):
         before,after = file(a['before']),file(a['after'])
         pair(before,after,k)
     if musical:
-        music.audit(read('music'),cfg,file,dj,pair)
+        music.audit(read('music'),cfg,file,dj,pair,modern)
     if stamp('audit'): return
     if target=='render':
         require(args.command,'render 后需 -- 命令')
@@ -163,7 +173,7 @@ def check(args, dj):
     qa = read('qa')
     fields(qa,'fullListen energy coverage')
     file(qa['cue'])
-    for k in focus:
+    for k in labels:
         fields(qa['checks'],k)
     p = file(qa['master'])
     spec = dj.shape(p)
@@ -172,16 +182,33 @@ def check(args, dj):
     level,peak = dj.meter(p)
     require(0<seconds<=cfg['limit'] and peak<=0,'全曲时长或峰值超限')
     require(qa['openIssues']==[],'仍有未修问题，不能交付')
-    if musical:
-        music.qa(qa['music'],card,seconds)
     require(set(qa['seams'])==set(ids_by_seam),'须从最终母带逐缝复听')
+    if modern:
+        # The bounced arrangement can move every downstream transition.
+        card = dict(card,seams=[dict(s,at=qa['seams'][i]['at'])
+                    for i,s in zip(ids_by_seam,card['seams'])])
+        require(all(music.finite(s['at']) for s in card['seams']),'接缝须填母带实际秒数')
+    if musical:
+        music.qa(qa['music'],card,seconds,modern,bool(cfg.get('source')))
     for i in ids_by_seam:
         r = qa['seams'][i]
         fields(r,'pulse bridge neighbors')
         require(r['pass'] is True and 0<=r['start']<card['seams'][int(i)-1]['at']<r['end']<=seconds,
                 '未覆盖实际接缝或未通过 '+i)
+    if modern:
+        import delivery
+        music.anchors(qa,card,labels,inside,seconds)
+        out = qa['delivery']
+        heard = file(out['heard'])
+        require(hashes[str(heard)]==out['sha256'],'试听件与记录不同，须重听实际交付音频')
+        duration = delivery.check(p,heard,out['frames'],cfg.get('delivery','mp3'))
+        delivery.coverage(out['windows'],duration)
+        require(isinstance(out['release'],str) and out['release'].strip(),'缺交付文件路径')
     print(round(seconds,3),'s',level,'LUFS',peak,'dBTP')
     if stamp('qa'): return
+    if modern:
+        release = file(out['release'])
+        require(hashes[str(release)]==out['sha256'],'交付副本与试听件不同，停止交付')
     for k in trials:
         require(any(cfg['version'] in h['cue'] and k in h['cue'] and h['status'] in ('tested','revise','accepted') for h in dj.records()),'缺历史听评 '+k)
     stamp('close')
