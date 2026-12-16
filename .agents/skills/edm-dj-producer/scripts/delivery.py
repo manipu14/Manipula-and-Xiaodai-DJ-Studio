@@ -52,6 +52,12 @@ def tracklist(folder):
         if not i and start>0:
             rows.append((0,'引子 · '+name))
         rows.append((start,name))
+    import returns
+    for key, method in returns.selected(card).items():
+        entry = qa['music']['returns'][key]
+        if 'omitted' not in entry:
+            label = '同底换唱' if method == 'recast' else '开场呼应'
+            rows.append((entry['again'],entry['title']+' · '+label))
     anchors = [(a['at'],a.get('title') or names[a['id']],a['phrase'])
                for a in qa['anchors'].values()]
     print(scope['version'],'· 随文歌单草稿，请对照实交音频核对曲名、弱起和两侧歌曲')

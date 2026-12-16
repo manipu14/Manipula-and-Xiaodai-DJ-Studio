@@ -1,9 +1,9 @@
 ---
 name: edm-dj-producer
-description: 供 edm-dj小呆1.0、1.1 和二次元dj小呆制作和返修 EDM 混剪、主题串烧、双曲和三曲混搭、DJ mashup 和单曲 Remix。用于重编原曲、人声接龙开场、试听收尾、对照小样、库外选歌、人声伴奏分开衔接、编织式混搭、同曲和声接手、合成器音色接力、查踩拍与漂移、等响比较和 MP3 交付复核。歌词翻译小呆用它给实交版另存随进度逐句切换的双语歌词。
+description: 供 edm-dj小呆1.0、1.1 和二次元dj小呆制作和返修 EDM 混剪、主题串烧、双曲和三曲混搭、DJ mashup 和单曲 Remix。用于重编原曲、人声接龙开场、试听收尾、对照小样、库外选歌、人声伴奏分开衔接、编织式混搭、同曲和声接手、同底换唱、同句换回答、首尾呼应、合成器音色接力、查踩拍与漂移、等响比较和 MP3 交付复核。歌词翻译小呆用它给实交版另存随进度逐句切换的双语歌词。
 ---
 
-# DJ Studio v1.5
+# DJ Studio v1.6
 
 在工程根运行。下文 DJ 代表 `python3 -B .agents/skills/edm-dj-producer/scripts/dj.py`。
 
@@ -22,6 +22,8 @@ description: 供 edm-dj小呆1.0、1.1 和二次元dj小呆制作和返修 EDM �
 **换底、换人、同曲和声或编织** 先读[分声部交接与编织操作](references/exchanges.md)，跑 `DJ plan .agents/skills/edm-dj-producer/references/exchanges.json`。在本版卡标完整唱句、新底首入、低频交接与实际落点。旧主唱还在就先试换底，旧底还在蓄力就从落点倒排新人声。先听一轮空位，再试整句轮答、交换主次和退出。同曲可让后段先轻声和唱，再接主唱。撤掉末次回答复听。
 
 按需在首次建卡时用 `DJ music 目录 --require split weave`。先对听直接接手与分开交接，再在选定的底上对听有无编织。实际取舍记入 music.json，audit 核对两类证据，qa 从母带重新找句和接点。见[验收规则](references/exchanges.md)。
+
+**同底换唱、同句换回答或首尾呼应** 读[第二遍换唱与首尾呼应](references/returns.md)，跑 `DJ plan .agents/skills/edm-dj-producer/references/returns.json`。同底先对齐两遍的琴句和回应，从新人声重音向前留足弱起，整句听一遍，再决定原回应出现在哪。收尾先回动机，让末曲唱完，再试请回开场原唱。按需在首次建卡时加 `--require recast bookend`。两类决定分别对听，实交在 `qa.json` 的 `music.returns` 逐处写首现、回归、曲名和听感，撤回则写原因。
 
 1. **备料 · prep** 逐首听原曲和分轨，切带余量的乐句，标强拍、弱起、速度、和声、动机、角色和能量。每个重点接缝找同风格备选，写它能接住哪两边。
 2. **设计 · design** 先听两种局部粗排，再定顺序。逐缝写听到的问题、主策略和放弃另一法的原因。重排仍要追踪本人指出的旧时间点。把具体批评提炼成可听的判断标准，在 sweep.json 对全曲同类位置逐一验证。相同症状可有不同成因，按证据决定修法。

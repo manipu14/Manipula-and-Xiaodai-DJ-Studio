@@ -108,12 +108,14 @@ def check(args, dj):
     ids_by_seam = [str(i+1) for i in range(len(card['seams']))]
     require(set(sweep['seams'])==set(ids_by_seam),'同类问题须逐缝排查，按计划顺序从 1 编号')
     import exchanges
-    exchange_tests = {exchanges.trial(s) for s in card['seams'] + card.get('moments',[])} - {None}
+    listening_tests = {exchanges.trial(s) for s in card['seams'] + card.get('moments',[])} - {None}
     assigned = set()
     for i,row in sweep['seams'].items():
         fields(row,'heard action')
-        if exchanges.trial(card['seams'][int(i)-1]):
-            require(row['trial'],'分声部交接或编织须关联试接 '+i)
+        test = exchanges.trial(card['seams'][int(i)-1])
+        if test:
+            label = '同底换唱或首尾呼应' if test in ('recast','bookend') else '分声部交接或编织'
+            require(row['trial'],label+'须关联试接 '+i)
         if row['trial']:
             assigned.add(row['trial'])
         else:
@@ -180,7 +182,9 @@ def check(args, dj):
         pair(before,after,k)
     if musical:
         score = read('music')
-        missing = exchange_tests - set(score['tests'])
+        missing = listening_tests - set(score['tests'])
+        returns_missing = missing.intersection({'recast','bookend'})
+        require(not returns_missing, '缺同底换唱或首尾呼应的听音对照 '+', '.join(sorted(returns_missing)))
         require(not missing, '缺分声部或编织的听音对照 '+', '.join(sorted(missing)))
         music.audit(score,cfg,file,dj,pair,modern)
         if phrases or 'voices' in score:
@@ -214,6 +218,8 @@ def check(args, dj):
         require(all(music.finite(s['at']) for s in card['seams']),'接缝须填母带实际秒数')
     if musical:
         music.qa(qa['music'],card,seconds,modern,bool(cfg.get('source')))
+        import returns
+        returns.qa(qa['music'],card,seconds)
         if phrases or 'voices' in score:
             voices.final(qa['music'],voice_lengths,seconds)
     for i in ids_by_seam:

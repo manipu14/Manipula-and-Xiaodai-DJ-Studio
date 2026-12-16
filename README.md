@@ -14,6 +14,7 @@ python3 -B "$dj" plan "$skill/references/example.json"
 python3 -B "$dj" plan "$skill/references/duo.json"
 python3 -B "$dj" plan "$skill/references/trio.json"
 python3 -B "$dj" plan "$skill/references/exchanges.json"
+python3 -B "$dj" plan "$skill/references/returns.json"
 python3 -B "$skill/scripts/test_dj.py"
 ```
 
@@ -24,6 +25,12 @@ Edit a local copy of the [cue sheet](.agents/skills/edm-dj-producer/references/e
 Use the [listening guide](.agents/skills/edm-dj-producer/references/exchanges.md) and [practice arrangement](.agents/skills/edm-dj-producer/references/exchanges.json) to mark complete vocal phrases, the first sign of the new backing, the bass handoff and the landing separately. The planner reports gaps and overlaps. Try the new accompaniment under the outgoing singer, or bring the incoming singer into the old build. For call and response, establish the gap first, trade full lines, then listen again with the last reply muted.
 
 For a new session, request `--require split weave` on the music command when testing both. Keep different audio pairs for the two decisions. An annotated seam using one of these techniques needs a listening trial and the corresponding comparison at audit. These checks preserve the 1.4 session format.
+
+## Change the singer on the second pass or bring back the opening
+
+Use the [listening guide](.agents/skills/edm-dj-producer/references/returns.md) and [practice card](.agents/skills/edm-dj-producer/references/returns.json) to line up two matching musical landmarks. Keep the backing steady, place the new singer’s stressed syllable and preserve the pickup. Try muting the first reply. For a closing callback, compare the original ending, the opening motif alone and the motif followed by its original singer. Let the final singer finish the line.
+
+Select `recast` or `bookend` as the main strategy where needed. To prepare both listening tests on a new session, use `--require recast bookend` on the music command. Keep a separate audio comparison for each technique. For each selected return, log the two actual times, song names and listening result in `qa.json` under `music.returns`, or explain why you removed it. The draft tracklist includes retained returns.
 
 ## Arrange and review a full mix
 
@@ -108,6 +115,8 @@ Use idea for proposals, tested for trials, revise for requested changes and acce
 For a full mix explicitly approved by the listener, add `--release .dj-private/Session` to the `log` command with status `accepted`. This checks the closed session and records the release path and hash locally. The next `start` checks recent approved files. Keep later edits in separate sessions.
 
 ## Changelog
+
+2026-12-16 · v1.6 adds second-pass vocal changes, alternate replies, staggered entrances and opening callbacks. The planner compares landmarks across passes. Review and delivery track what survived the edit.
 
 2026-12-16 · v1.5 adds separate vocal and accompaniment cues, call and response, returning hooks, a worked phrase map and audio comparison checks.
 

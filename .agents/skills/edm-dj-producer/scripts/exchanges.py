@@ -4,6 +4,8 @@ from music import finite
 
 def trial(row):
     """Bind deliberate techniques on annotated cards to evidence, keeping legacy cards valid."""
+    if row.get('main') in ('recast','bookend'):
+        return row['main']
     if 'exchange' in row:
         if row.get('main') in ('underlay','lead_in'):
             return 'split'

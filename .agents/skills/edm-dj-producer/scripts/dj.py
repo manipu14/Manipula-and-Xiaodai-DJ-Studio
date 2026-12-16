@@ -55,6 +55,9 @@ def plan(card):
         end = max(end, b)
     ratio = rest / card['duration']
     print(f'休息 {rest:g}s / {ratio:.1%}', '超过25%，复核新长混剪' if ratio > .25 else '')
+    import returns
+    for key, method in returns.selected(card).items():
+        print('实交复听', key, method, '核对首现与再现的时间、曲名和听感。撤掉则写明原因。')
     previous = None
     history_rows = current_feedback(records())
     moments = [dict(m, **{'from':m['id'], 'to':m['id']}) for m in card.get('moments',[])]
@@ -66,6 +69,14 @@ def plan(card):
             import exchanges
             inferred, notes = exchanges.plan(s['exchange'], card['duration'])
             tags.update(inferred)
+        if 'returns' in s:
+            tag, more = returns.plan(s['returns'], card['duration'])
+            tags.add(tag)
+            notes.extend(more)
+            if {'repeat_bed','opening_return'} <= tags:
+                raise ValueError('returns 标记与回归类型不符，分开标注两个决定')
+            if s.get('main') in ('recast','bookend') and rules[s['main']][0] != tag:
+                raise ValueError('returns.kind 与主策略不符')
         if {'bed_first','voice_first'} <= tags:
             raise ValueError('exchange 先换底和先换人声只能选一个')
         unknown = tags - {v[0] for v in rules.values()}
@@ -76,9 +87,13 @@ def plan(card):
         options = [k for k, v in rules.items() if v[0] in tags and k != 'plain']
         options.append('plain')
         priority = ('sentence','unstack','bar','drift','pulse','chords','space','hook','reprise')
-        if 'exchange' in s:
-            # Keep repairs and the phrase pattern ahead of incidental arrangement tags.
-            order = priority + ('breath','entrance','room','handoff','weave','callback','underlay','lead_in')
+        returning = tags.intersection({'repeat_bed','opening_return','repeat_voice','staged_drop'})
+        if 'exchange' in s or returning:
+            # Resolve conflicts first, keeping the order of earlier exchange-only plans.
+            order = priority + ('breath','entrance','room')
+            if returning:
+                order += ('strip','restore','opening','early','ending','recast','bookend','reanswer','stagger')
+            order += ('handoff','weave','callback','underlay','lead_in')
             options.sort(key=lambda k: order.index(k) if k in order else len(order))
         elif len(options) > 2 and previous == options[0] and previous not in priority:
             options[0], options[1] = options[1], options[0]
@@ -279,7 +294,7 @@ def main():
             parser.error('BLOCK '+args.stage+' '+str(exc))
     if args.cmd == 'start':
         rows = records()
-        print('DJ Studio v1.5 |',len(rules),'strategies |',len(rows),'notes')
+        print('DJ Studio v1.6 |',len(rules),'strategies |',len(rows),'notes')
         if Path('EDM混剪偏好.md').exists():
             print('先读 EDM混剪偏好.md')
         if rows:
@@ -290,8 +305,9 @@ def main():
         approved = {r['release']['sha256']:r for r in rows if r['status']=='accepted' and r.get('release')}
         for h in list(approved.values())[-3:]:
             baseline(h)
-        print('读 references/music.md，DJ music 目录 [--refs 样板索引.json] [--require split weave bridge mute outside]。')
+        print('读 references/music.md，DJ music 目录 [--refs 样板索引.json] [--require split weave recast bookend bridge mute outside]。')
         print('遇到换底、接唱、同曲和声或编织，先读 references/exchanges.md，DJ plan .agents/skills/edm-dj-producer/references/exchanges.json。分别标完整人声、换底、低频和落点。分开试 split 与 weave，先听干净版。')
+        print('第二遍换主唱、同句换回答或首尾呼应，读 references/returns.md，DJ plan .agents/skills/edm-dj-producer/references/returns.json。先比两轮的同一位置，recast 和 bookend 各留独立对听。')
         print('听评先对齐实交版和原声。没查到就直说，听不清就标待核。已撤回的点不据此返工。')
         print('说唱、讲话、唱歌都留整句。换鼓与换人声分别定时，保留气口、弱起、收字和拖音，淡出不能吞字。断句标 cut_sentence，DJ phrase 文件.json 核剪口。')
         print('先分单曲、双曲混搭或主题串烧，加读 references/remix.md。用 plan 看 references/duo.json 和 references/trio.json，标 backing_change 查换底、third_voice 试第三声部进出。指定时长下限时在 scope 写 minimum 秒，上限写 limit 秒，均含尾音。')

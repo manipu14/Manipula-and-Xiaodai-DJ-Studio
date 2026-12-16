@@ -1,0 +1,22 @@
+{
+  "duration": 176,
+  "rests": [],
+  "clips": [
+    {"id":"A","role":"lead","range":[0,56],"bpm":120,"key":"Am","hook":"开场琴句和无词旋律","energy":3,"assets":["keys","vocal","drums","bass"]},
+    {"id":"B","role":"lead","range":[54,110],"bpm":120,"key":"Am","hook":"在同一琴句上起唱的新人声","energy":4,"assets":["keys","vocal","drums","bass"]},
+    {"id":"C","role":"lead","range":[96,176],"bpm":120,"key":"Am","hook":"末曲主唱与开头琴句轮答","energy":4,"assets":["synth","vocal","drums","bass"]}
+  ],
+  "seams": [
+    {"at":56,"from":"A","to":"B","tags":["shared_bed"],"why":"再听同一和弦循环，保留琴句到无词旋律的距离，让新人唱完整句。",
+     "returns":{"kind":"bed","first":[8,24],"again":[56,72],"line":[71.25,72,75.7],"reply":[72,73.5]},
+     "main":"recast","reject":"第一下无词回应撞到主唱重音，先撤这一答再听。"},
+    {"at":104,"from":"B","to":"C","tags":["staged_drop"],"why":"末曲主唱提早出现，先让旧底减薄，等合成器露面再接低频。",
+     "main":"stagger","reject":"四层同时进来会听不清第一句。"}
+  ],
+  "moments": [
+    {"id":"B","at":88,"tags":["repeat_voice"],"why":"再唱同一句，第一次由短拨弦答，第二次让轻声答。"},
+    {"id":"C","at":128,"tags":["theme_return"],"why":"先回开场琴句，末曲主唱完整答一次，再让无词旋律回来。",
+     "returns":{"kind":"opening","first":[8,24],"again":[128,152],"line":[134.5,135,139],"land":140},
+     "main":"bookend","reject":"原唱一起进可能盖住末曲，另留只回琴句版。"}
+  ]
+}

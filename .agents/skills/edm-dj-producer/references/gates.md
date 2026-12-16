@@ -4,11 +4,15 @@
 
 锁定修改范围前复核本人指出的听点，分别记清已复现、没查到或暂时无法判断的依据。只把已核实要改的点和明确的偏好列入返工。已撤回的听点单独记更正。若旧范围已锁定，保留旧证据，按有效范围新建修订。不能为凑修前修后差异去改原音。
 
-**DJ Studio v1.5 沿用 v1.4 验收格式。** 定好 scope 后运行 `DJ music D`，按[逐段回听](music.md)在 audit 前完成 music.json。开头、段内、独唱、附加层和换歌都查。新目录首次通过 prep 时锁定流程版本。已有 v1.2 或 v1.3 的 prep.pass 可按原流程复查，保留原证据。新修订另建目录。
+**DJ Studio v1.6 沿用 v1.4 验收格式。** 定好 scope 后运行 `DJ music D`，按[逐段回听](music.md)在 audit 前完成 music.json。开头、段内、独唱、附加层和换歌都查。新目录首次通过 prep 时锁定流程版本。已有 v1.2 或 v1.3 的 prep.pass 可按原流程复查，保留原证据。新修订另建目录。
 
 从工程根执行，DJ 指 python3 -B .agents/skills/edm-dj-producer/scripts/dj.py。D 为本机 .dj-private 下的新任务目录。每步只写当前 JSON，再运行 DJ gate D 阶段名。所有文件路径相对工程根或绝对。以下是字段说明。ID、时间标签和编号用字符串，秒数为数字。开工先确定 scope.json，包含 version、limit（含尾音秒数）、ids（全部主段 ID）、focus（本人点名和制作人判断有风险的接缝标签）。不因重排删掉旧问题。保留旧版。相同输入可复查，已过关的输入变更则另建修订目录，复用未改的证据重新过关，不复制 pass。只做局部对照可用普通 compare，转入全曲须走盲听。
 
 可选的 [exchange 标记与实际对照](exchanges.md)写入计划卡的 seams 或 moments。带标记并选 underlay、lead_in 的接缝在 sweep 对应实际 trial，audit 查 tests.split。选 weave、handoff、callback 时同理查 tests.weave。段内有标记和主法时同样查对应 tests，段内反馈另填 inside。试两种方法时对照音频分开。没有这类标记的旧卡按原有要求复核。
+
+按[两遍对照操作](returns.md)选择 `main` 为 `recast` 或 `bookend` 时，即使省略 `returns` 时间标记，接缝在 sweep 也要有对应试听，接缝和段内在 audit 都要有 `tests.recast` 或 `tests.bookend`。两种试验的文件对不能相同。仅作为备选、未选为主法也未指定试验的场合不加要求。
+
+qa 按 `DJ plan` 列出的每个决定在 `qa.json` 的 `music.returns` 记本版的 `first`、`again`、`title`、`heard`。撤掉的只写 `omitted` 和具体原因。`seam1`、`moment2` 按原计划中两组各自的位置编号，修改时长后编号不变，按声音重找时间。`DJ tracklist` 将保留下来的回归放进曲目草稿，仍需对照实际 MP3。
 
 本人明确要求最短时长时，在 scope.json 另填 `minimum`（秒）。例如 6 至 10 分钟用 `"minimum":360,"limit":600`。设计总长、含尾音的母带和实际试听件解码时长都要在区间内，两端均可取。未指定下限时省略该字段。
 

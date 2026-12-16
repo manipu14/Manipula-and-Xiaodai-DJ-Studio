@@ -114,6 +114,43 @@ with tempfile.TemporaryDirectory() as tmp:
     result = try_cue(dict(cue,lines=nested,low=[9,7]))
     assert result.count('共唱')==2 and '低频重叠' in result and '10–11s 句间空位' in result
     print('PASS split handoffs, full phrases, turn-taking, overlap and timing guards')
+    assert 'returns.json' in intro and 'recast bookend' in intro
+    sheet = example.parent/'returns.json'
+    demo = run('plan',sheet)
+    assert [r.split()[1] for r in demo.splitlines() if r.startswith('首试 ')] == [
+        'recast','reanswer','stagger','bookend']
+    assert '相隔 48.000s' in demo and '重叠 1.500s' in demo and '往前留 0.750s' in demo
+    assert '开场 16.000s，收尾 24.000s' in demo and 'moment2 bookend' in demo
+    arrangement = json.loads(sheet.read_text())
+    bed = arrangement['seams'][0]['returns']
+    opening = arrangement['moments'][-1]['returns']
+
+    def repeat_plan(cue, tags=(), ok=True, **more):
+        row = dict(arrangement['seams'][0],tags=tags,returns=cue,main='plain')
+        row.update(more)
+        (folder/'repeat.json').write_text(json.dumps(dict(arrangement,seams=[row],moments=[])))
+        return run('plan','repeat.json',ok=ok,error=None if ok else 'returns')
+
+    assert '只回动机' in repeat_plan(dict(opening,again=[128]))
+    assert '主唱重音' in repeat_plan(dict(bed,line=[55,56,60]),exchange=seam['exchange'])
+    assert '错开' in repeat_plan(dict(bed,reply=[75.7,77]))
+    shifted = repeat_plan(dict(bed,again=[56,72.25]))
+    assert '+0.250s' in shifted and '第一遍 16.000s，第二遍 16.250s' in shifted
+    assert '首试 ending ' in repeat_plan(opening,['busy_outro'])
+    assert '首试 early ' in repeat_plan(bed,['staged_drop','slow_intro'])
+    for tag,method in [('cut_sentence','sentence'),('crowded','space'),('clash','chords'),
+                       ('tempo_drift','drift'),('foreign_layer','strip'),('lost_arc','reprise')]:
+        assert '首试 '+method+' ' in repeat_plan(bed,[tag])
+    for invalid in [None,[],{},dict(bed,oops=1),dict(bed,kind='unknown'),dict(bed,first=[1]),
+                    dict(bed,first=[1,1]),dict(bed,first=[True,12]),dict(bed,again=[14,140]),
+                    dict(bed,again=[56,176]),dict(bed,again=[56,float('nan')]),
+                    dict(bed,line=[71,80,78]),dict(bed,line=[1,2,3]),dict(bed,reply=[73,73]),
+                    dict(bed,land=55),dict(bed,land=float('inf')),dict(opening,first=[1]),
+                    dict(kind='opening',first=[0],again=[80],reply=[81,83])]:
+        repeat_plan(invalid,ok=False)
+    repeat_plan(bed,['opening_return'],ok=False)
+    repeat_plan(opening,ok=False,main='recast')
+    print('PASS repeated beds, alternate replies, motif-only endings and cue checks')
     for i, freq in enumerate([110,330,660,880,220]):
         subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i',
                         f'sine=f={freq}:d={1 if i == 3 else 2}',f'{i}.wav'],cwd=folder,check=True)
@@ -187,6 +224,10 @@ with tempfile.TemporaryDirectory() as tmp:
     card=json.loads(example.read_text())
     card['seams'][0].update(at=1,main='underlay',reject='overlap',
         exchange=dict(bed=.5,land=1,low=[1,1],lines=[['A',.2,.9],['B',1,1.8]]))
+    card['moments']=[
+        dict(id='B',at=1.3,tags=['repeat_bed'],why='same bed',main='recast'),
+        dict(id='B',at=1.8,tags=['opening_return'],why='return',main='bookend',
+             returns=dict(kind='opening',first=[.15],again=[1.8]))]
     card['clips'][0]['title']='Song A × Song B'
     card['clips'][1]['hook']='Song C'
     save('card',card)
@@ -204,6 +245,9 @@ with tempfile.TemporaryDirectory() as tmp:
     sweep['seams']['1']=dict(heard='voice',action='move bed',trial='',keepReason='skip')
     save('sweep',sweep)
     gate('design',ok=False,error='须关联试接')
+    save('card',dict(card,seams=[dict(card['seams'][0],main='recast')]))
+    gate('design',ok=False,error='同底换唱或首尾呼应须关联试接')
+    save('card',card)
     sweep['seams']['1']['trial']='00:10'
     save('sweep',sweep)
     gate('design')
@@ -235,11 +279,11 @@ with tempfile.TemporaryDirectory() as tmp:
     save('audit',{'00:10':audit,'00:11':dict(audit,before='2.wav',after='4.wav')})
     gate('audit',ok=False)
     save('refs',dict(A='0.wav'))
-    run('music','.', '--refs','refs.json','--require','split','weave','bridge','outside')
+    run('music','.', '--refs','refs.json','--require','split','weave','recast','bookend','bridge','outside')
     run('music','.',ok=False)
     data=json.loads((folder/'music.json').read_text())
     assert data['sections']['A']['reference']=='0.wav'
-    assert 'split' in data['tests'] and 'weave' in data['tests']
+    assert {'split','weave','recast','bookend'} <= set(data['tests'])
     assert data['voices']==dict(A=[],B=[])
     voice=dict(id='v1',kind='唱歌',ref='0.wav',take=[.2,1.65],protect=[.3,1.5],
                neighbors=[.15,1.7],fade=[.1,.15],heard='pickup to release, no next word')
@@ -276,9 +320,17 @@ with tempfile.TemporaryDirectory() as tmp:
     gate('audit',ok=False)
     data['sections']['B']['turn']='last two phrases resolve'
     save('music',dict(data,required=['weave']))
+    gate('audit',ok=False,error='缺同底换唱或首尾呼应的听音对照 bookend, recast')
+    data['tests']['recast']=dict(before='1.wav',after='4.wav',heard='move first reply')
+    save('music',dict(data,required=[]))
+    gate('audit',ok=False,error='缺同底换唱或首尾呼应的听音对照 bookend')
+    data['tests']['bookend']=dict(before='2.wav',after='4.wav',heard='motif then singer')
+    save('music',dict(data,required=['weave']))
     gate('audit',ok=False,error='缺分声部或编织的听音对照 split')
     data['tests']['split']=dict(before='0.wav',after='4.wav',heard='same voice, earlier backing')
     save('music',dict(data,tests=dict(data['tests'],split=data['tests']['weave'])))
+    gate('audit',ok=False,error='请分别试听不同处理')
+    save('music',dict(data,tests=dict(data['tests'],bookend=dict(data['tests']['recast'],before='4.wav',after='1.wav'))))
     gate('audit',ok=False,error='请分别试听不同处理')
     for key in ['arc','pulse']:
         save('music',dict(data,sections=dict(data['sections'],A=dict(data['sections']['A'],**{key:''}))))
@@ -322,6 +374,15 @@ with tempfile.TemporaryDirectory() as tmp:
     gate('qa',ok=False,error='主段 B')
     qa['music']['sections']['B']['at']=1.25
     save('qa',qa)
+    gate('qa',ok=False,error='实交须逐处复听回归')
+    final = dict(first=.1,again=1.38,title='A × C',heard='clear attack')
+    for bad,msg in [(dict(final,again=.1),'实交首现'),(dict(final,again=2),'实交首现'),
+                    (dict(final,omitted='omit'),'撤回'),(dict(final,heard='待听'),'实证 heard')]:
+        qa['music']['returns']=dict(moment1=bad,moment2=dict(omitted='kept original ending'))
+        save('qa',qa)
+        gate('qa',ok=False,error=msg)
+    qa['music']['returns']=dict(moment1=final,moment2=dict(omitted='kept original ending'))
+    save('qa',qa)
     gate('qa',ok=False,error='复听实交人声')
     for span in [[.3,1.2],[.3,2.01]]:
         qa['music']['voices']=dict(v1=dict(span=span,heard='short'))
@@ -359,6 +420,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert '已验收对照 check_v1 copy.mp3' in run('start')
     assert json.loads((folder/'.dj-private/history.jsonl').read_text().splitlines()[-1])['release']['sha256']==out['sha256']
     sheet = run('tracklist',folder)
+    assert '00:01 A × C · 同底换唱' in sheet and '开场呼应' not in sheet
     assert '00:00 Song A × Song B' in sheet and '00:01 Song C' in sheet
     assert '00:01 Song C new answer' in sheet and '00:11' not in sheet
     assert run('tracklist','.')==sheet

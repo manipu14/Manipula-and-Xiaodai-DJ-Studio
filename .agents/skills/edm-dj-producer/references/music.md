@@ -4,10 +4,12 @@
 
 涉及换人、换底、同曲和声、整句轮答时先读[分声部交接与编织操作](exchanges.md)。按人声、伴奏、低频和落点分别标时，用[试排卡](exchanges.json)看如何选择两种方向。只有曲标时，回原音频找真正变化的位置。
 
-在工程根运行。DJ 指 `python3 -B .agents/skills/edm-dj-producer/scripts/dj.py`。先填 scope.json。指定的试验可在开工前写入 scope 的 `"musicChecks":["split","weave","bridge","mute","outside"]`。已有任务可用下列命令添加本轮要求，不改已锁定的 scope。只填本轮需要的项。运行一次，已有记录会保留。
+涉及第二遍换主唱、换回答或结尾找回开场，读[第二遍换唱与首尾呼应](returns.md)。按两遍的相同乐句定位，实交重新找秒点。
+
+在工程根运行。DJ 指 `python3 -B .agents/skills/edm-dj-producer/scripts/dj.py`。先填 scope.json。指定的试验可在开工前写入 scope 的 `"musicChecks":["split","weave","recast","bookend","bridge","mute","outside"]`。下列命令只在初建 music.json 时使用，按需选项。文件已存在时不会覆盖。尚未 audit 的任务可在原 music.json 的 required 和 tests 补项，保留已锁定的 scope。
 
 ```text
-DJ music D --refs 原小样索引.json --require split weave bridge mute outside
+DJ music D --refs 原小样索引.json --require split weave recast bookend bridge mute outside
 DJ match 新目录 12 最早小样.wav 3.5 本版.wav 95.25
 ```
 
@@ -92,7 +94,7 @@ DJ match 新目录 12 最早小样.wav 3.5 本版.wav 95.25
 - reference 指最早样板，无样板才填 noReference。hook 写辨识点与取舍，inside 写同曲剪口位置、跟拍和修法，layers 写附加层及静音取舍。确实没有剪口或附加层写明原状。
 - pulse 写参照声部、进拍与末拍、前中后是否走偏，以及撤掉参照后的听感。arc 写这段的起伏和要留住的内容。返工时指出比上版删掉或找回了哪一段、为什么。无需给每段加长，也不要用空过门充时长。
 - soloLines 是最长未发生明显变化的独放唱句数，纯器乐填 0。超过六句时 turn 写为什么保留或在哪里发展。不得按字数、小节或秒数硬切。
-- tests 中 split 对比直接接手与分开换人换底，先固定人声或伴奏中的一条。weave 固定选定的底，对比撤掉回应和保留轮答，或同曲后段先作和声。bridge 为有桥和无桥。mute 为保留与静音可疑加层。每类 before、after 指两份同窗、同规格、实际有差别的音频，heard 写秒点、听到的差别、取舍和实际去向。可复用已经试听的文件，避免为留证重做。不同试验分开听。选回干净版也成立。
+- tests 中 split 对比直接接手与分开换人换底，先固定人声或伴奏中的一条。weave 固定选定的底，对比撤掉回应和保留轮答，或同曲后段先作和声。recast 把前后两轮同位置对听，再固定第二轮的底，比较原样和换唱，或固定新主唱对比留答与撤答。bookend 在相同末曲上下文比较原收尾与回动机，或只回动机与再回原唱。两项都要从入句前听过整句、换气和尾音。bridge 为有桥和无桥。mute 为保留与静音可疑加层。每类 before、after 指两份同窗、同规格、实际有差别的音频，heard 写秒点、听到的差别、取舍和实际去向。可复用已经试听的文件，避免为留证重做。不同试验分开听。选回干净版也成立。
 - outside 每项填写 song、source、fit、decision，写清曲名、来源和试听位置、对两端的影响、使用时间或弃用原因。找过但没听到不能算已试听。没有合适的歌可弃用，不能冒报采用。
 
 **qa 时** 在 qa.json 的 music 填 opening、ending 和 sections。按实际导出重新定位，字段见[母带与交付](gates.md#母带与交付)。改了一个段落，后面的秒数可能全变。先找回当初听到的同一句或同一击，再听现在的实际换歌点。若原句已删，标出替代位置和原因。二者可以相距很远，不能用最近的接缝代替。发现同类缺陷先修，重渲染后重新听。证据检查只能核路径、参数和记录，音乐效果由实际回听判断，最终由本人验收。

@@ -3,7 +3,7 @@ import json
 import math
 from pathlib import Path
 
-checks = ('split','weave','bridge','mute','outside')
+checks = ('split','weave','recast','bookend','bridge','mute','outside')
 
 
 def finite(value):
