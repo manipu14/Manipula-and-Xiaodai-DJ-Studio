@@ -7,6 +7,9 @@ work/
 *.aif*
 *.mid
 *.als
+*.lrc
+/*_Lyrics/
+/*_Lyrics.zip
 __pycache__/
 .DS_Store
 EDM混剪偏好.md

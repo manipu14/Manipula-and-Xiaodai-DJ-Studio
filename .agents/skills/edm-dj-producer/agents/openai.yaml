@@ -1,4 +1,4 @@
 interface:
   display_name: "EDM DJ 小呆制作台"
-  short_description: "对照原小样和上版，试编织混搭与音色接力，查段内踩拍并复听交付版"
-  default_prompt: "用 $edm-dj-producer 按现有工程和试听反馈制作混剪候选。"
+  short_description: "制作单曲 Remix、双曲混搭和多曲混剪，对照原曲重编，核节拍、声场和实交音频"
+  default_prompt: "用 $edm-dj-producer 按原曲、工程和最新听评制作单曲 Remix、双曲或三曲混搭、主题串烧候选，随 MP3 列明本版时间和曲名。"

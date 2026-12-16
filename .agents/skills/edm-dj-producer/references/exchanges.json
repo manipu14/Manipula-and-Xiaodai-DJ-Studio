@@ -1,0 +1,25 @@
+{
+  "duration": 96,
+  "rests": [],
+  "clips": [
+    {"id":"P","role":"lead","range":[0,24],"bpm":120,"key":"Am","hook":"延长的主唱","energy":3,"assets":["vocal","drums","bass"]},
+    {"id":"Q","role":"lead","range":[8,48],"bpm":120,"key":"Am","hook":"短拨弦","energy":3,"assets":["pluck","drums","bass","vocal"]},
+    {"id":"R","role":"lead","range":[40,80],"bpm":120,"key":"Am","hook":"弱起说唱","energy":4,"assets":["vocal","drums","bass"]},
+    {"id":"S","role":"lead","range":[68,96],"bpm":120,"key":"Am","hook":"错拍答句","energy":4,"assets":["vocal","drums","bass"]}
+  ],
+  "seams": [
+    {"at":16,"from":"P","to":"Q","tags":["backing_change"],"why":"前句跨过拨弦入口，等原唱收完再进新人声。",
+     "exchange":{"bed":8,"low":[14,16],"land":16,"lines":[["A",5.8,11.6],["A",12,15.65],["B",15.85,20.9]]},
+     "main":"underlay","reject":"同时换人会盖住最后的拖音。"},
+    {"at":48,"from":"Q","to":"R","tags":[],"why":"旧底有一轮简洁的上升段，新主唱的弱起可以提前进来。",
+     "exchange":{"bed":48,"low":[40,48],"land":48,"lines":[["A",35.8,39.7],["B",40,47.65],["B",47.9,52]]},
+     "main":"lead_in","reject":"到落点才请主唱进来会丢失开头的弱起。"},
+    {"at":80,"from":"R","to":"S","tags":["shared_bed"],"why":"先听两轮男声之间的空位，女声只在后一轮加入，最后独唱。",
+     "exchange":{"bed":80,"low":[72,80],"land":80,"lines":[["A",60,61.6],["A",64,65.6],["A",68,69.6],["B",70,71.65],["A",72,73.6],["B",74,75.75],["A",76,77.6],["B",78,81.8]]},
+     "main":"weave","reject":"两人同时起字会听不清。若轮答过密，撤去一次答句。"}
+  ],
+  "moments": [
+    {"id":"S","at":88,"tags":["same_song"],"why":"后段先接尾音，再接主位，重叠处另听无和声版。",
+     "exchange":{"bed":null,"land":90,"lines":[["A",84,88.4],["B",88,89.6],["B",90,93.8]]}}
+  ]
+}

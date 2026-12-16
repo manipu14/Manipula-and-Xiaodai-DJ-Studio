@@ -1,0 +1,86 @@
+{
+  "clips": [
+    {
+      "id": "A",
+      "role": "lead",
+      "range": [
+        0,
+        32
+      ],
+      "bpm": 120,
+      "key": "Am",
+      "hook": "主曲铜管",
+      "energy": 4,
+      "assets": [
+        "drums",
+        "bass",
+        "brass",
+        "vocal"
+      ]
+    },
+    {
+      "id": "B",
+      "role": "guest",
+      "range": [
+        12,
+        24
+      ],
+      "bpm": 120,
+      "key": "Am",
+      "hook": "客唱一句",
+      "energy": 4,
+      "assets": [
+        "vocal"
+      ]
+    }
+  ],
+  "duration": 32,
+  "rests": [],
+  "seams": [
+    {
+      "at": 12,
+      "from": "A",
+      "to": "B",
+      "tags": [
+        "rushed_exchange",
+        "shared_bed"
+      ],
+      "why": "客唱一进来就压前一句，主曲伴奏可否接着走"
+    },
+    {
+      "at": 24,
+      "from": "B",
+      "to": "A",
+      "tags": [
+        "stray_syllable"
+      ],
+      "why": "主唱回来之前听到一个孤字"
+    }
+  ],
+  "moments": [
+    {
+      "id": "A",
+      "at": 4,
+      "tags": [
+        "guest_fit"
+      ],
+      "why": "固定四小节比较搭档"
+    },
+    {
+      "id": "B",
+      "at": 16,
+      "tags": [
+        "scene_jump"
+      ],
+      "why": "歌手好像突然退到后面"
+    },
+    {
+      "id": "A",
+      "at": 21,
+      "tags": [
+        "backing_change"
+      ],
+      "why": "快嘴时铜管退下，关人声检查鼓和低音能否继续带拍"
+    }
+  ]
+}

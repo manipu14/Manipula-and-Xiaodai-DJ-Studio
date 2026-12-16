@@ -9,6 +9,14 @@ def require(ok, msg):
     if not ok:
         raise ValueError(msg)
 
+def duration_bounds(cfg, seconds=None):
+    minimum, limit = cfg.get('minimum',0), cfg.get('limit')
+    require(music.finite(minimum) and music.finite(limit) and 0<=minimum<=limit and limit>0,
+            '核时长范围 minimum 和 limit，须为有效秒数且下限不能超过上限')
+    if seconds is not None:
+        require(music.finite(seconds) and seconds>0 and minimum<=seconds<=limit,
+                f'全曲时长 {seconds} 秒须在 {minimum} 至 {limit} 秒内，含尾音')
+
 def fields(row, names):
     for name in names.split():
         v = row.get(name)
@@ -25,7 +33,9 @@ def check(args, dj):
     base, target = args.folder, args.stage
     hashes = {}
     first = base/'prep.pass'
-    workflow = json.loads(first.read_text()).get('workflow','1.2') if first.exists() else '1.4'
+    initial = json.loads(first.read_text()) if first.exists() else dict(workflow='1.4', phraseCheck=1)
+    workflow = initial.get('workflow','1.2')
+    phrases = initial.get('phraseCheck',0)
     require(workflow in ('1.2','1.3','1.4'),'无法识别流程版本，请先核对 prep.pass')
     modern = workflow=='1.4'
     def file(name):
@@ -42,17 +52,19 @@ def check(args, dj):
         else:
             require(stage==target, '请先完成 '+stage)
             with dest.open('x') as f:
-                json.dump(dict(workflow=workflow,time=datetime.datetime.now().astimezone().isoformat(),files=hashes),f,indent=2)
+                json.dump(dict(workflow=workflow,phraseCheck=phrases,
+                               time=datetime.datetime.now().astimezone().isoformat(),files=hashes),f,indent=2)
         if stage==target:
             print('PASS',stage, dest,'仅核证据，待本人听评')
             return True
 
     cfg = read('scope')
+    duration_bounds(cfg)
     ids, focus = cfg['ids'], cfg['focus']
     inside = cfg.get('inside',[]) if modern else []
     labels = focus+inside
     require(len(set(ids))==len(ids)>=2 and labels and len(set(labels))==len(labels)
-            and all(isinstance(k,str) and k.strip() for k in labels) and cfg['limit']>0,
+            and all(isinstance(k,str) and k.strip() for k in labels),
             '核范围，接缝 focus 和段内 inside 的标签须唯一')
     prep = read('prep')
     require(set(prep['clips'])==set(ids),'逐段备齐 '+str(ids))
@@ -81,9 +93,10 @@ def check(args, dj):
         dj.shape(file(o['rough']))
     require(len({hashes[str(Path(o['rough']))] for o in orders})>=2,'粗排音频重复')
     card = json.loads(file(d['card']).read_text())
+    duration_bounds(cfg,card['duration'])
     dj.plan(card)
     seq = [c['id'] for c in card['clips']]
-    require([c['id'] for c in card['clips'] if c['role']=='lead'] in [o['ids'] for o in orders] and card['duration']<=cfg['limit'],'核主段次序与总长')
+    require([c['id'] for c in card['clips'] if c['role']=='lead'] in [o['ids'] for o in orders],'核主段次序')
     require([(s['from'],s['to']) for s in card['seams']]==list(zip(seq,seq[1:])),'逐处列出接缝')
     for s in card['seams']:
         fields(s,'why main reject')
@@ -94,9 +107,13 @@ def check(args, dj):
     fields(sweep,'problem test')
     ids_by_seam = [str(i+1) for i in range(len(card['seams']))]
     require(set(sweep['seams'])==set(ids_by_seam),'同类问题须逐缝排查，按计划顺序从 1 编号')
+    import exchanges
+    exchange_tests = {exchanges.trial(s) for s in card['seams'] + card.get('moments',[])} - {None}
     assigned = set()
     for i,row in sweep['seams'].items():
         fields(row,'heard action')
+        if exchanges.trial(card['seams'][int(i)-1]):
+            require(row['trial'],'分声部交接或编织须关联试接 '+i)
         if row['trial']:
             assigned.add(row['trial'])
         else:
@@ -162,7 +179,13 @@ def check(args, dj):
         before,after = file(a['before']),file(a['after'])
         pair(before,after,k)
     if musical:
-        music.audit(read('music'),cfg,file,dj,pair,modern)
+        score = read('music')
+        missing = exchange_tests - set(score['tests'])
+        require(not missing, '缺分声部或编织的听音对照 '+', '.join(sorted(missing)))
+        music.audit(score,cfg,file,dj,pair,modern)
+        if phrases or 'voices' in score:
+            import voices
+            voice_lengths = voices.check(score,dj.shape,file,seq)
     if stamp('audit'): return
     if target=='render':
         require(args.command,'render 后需 -- 命令')
@@ -179,8 +202,9 @@ def check(args, dj):
     spec = dj.shape(p)
     a,b = map(int,spec['time_base'].split('/'))
     seconds = spec['duration_ts']*a/b
+    duration_bounds(cfg,seconds)
     level,peak = dj.meter(p)
-    require(0<seconds<=cfg['limit'] and peak<=0,'全曲时长或峰值超限')
+    require(peak<=0,'全曲峰值超限')
     require(qa['openIssues']==[],'仍有未修问题，不能交付')
     require(set(qa['seams'])==set(ids_by_seam),'须从最终母带逐缝复听')
     if modern:
@@ -190,6 +214,8 @@ def check(args, dj):
         require(all(music.finite(s['at']) for s in card['seams']),'接缝须填母带实际秒数')
     if musical:
         music.qa(qa['music'],card,seconds,modern,bool(cfg.get('source')))
+        if phrases or 'voices' in score:
+            voices.final(qa['music'],voice_lengths,seconds)
     for i in ids_by_seam:
         r = qa['seams'][i]
         fields(r,'pulse bridge neighbors')
@@ -202,8 +228,11 @@ def check(args, dj):
         heard = file(out['heard'])
         require(hashes[str(heard)]==out['sha256'],'试听件与记录不同，须重听实际交付音频')
         duration = delivery.check(p,heard,out['frames'],cfg.get('delivery','mp3'))
+        duration_bounds(cfg,duration)
         delivery.coverage(out['windows'],duration)
         require(isinstance(out['release'],str) and out['release'].strip(),'缺交付文件路径')
+        if target=='qa':
+            delivery.audition_level(heard, dj.meter)
     print(round(seconds,3),'s',level,'LUFS',peak,'dBTP')
     if stamp('qa'): return
     if modern:
@@ -212,3 +241,5 @@ def check(args, dj):
     for k in trials:
         require(any(cfg['version'] in h['cue'] and k in h['cue'] and h['status'] in ('tested','revise','accepted') for h in dj.records()),'缺历史听评 '+k)
     stamp('close')
+    if modern:
+        print('交付前运行 DJ tracklist',base,'，核实本版时间、歌名和修改听点，随音频发在同一条消息里。')

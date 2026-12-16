@@ -3,7 +3,7 @@ import json
 import math
 from pathlib import Path
 
-checks = ('weave','bridge','mute','outside')
+checks = ('split','weave','bridge','mute','outside')
 
 
 def finite(value):
@@ -45,10 +45,13 @@ def new(args):
     data = dict(opening='',ending='',required=keys,sections=sections,
                 tests={k:dict(before='',after='',heard='') for k in keys if k!='outside'},
                 outside=[dict(song='',source='',fit='',decision='')] if 'outside' in keys else [])
+    first = args.folder/'prep.pass'
+    if not first.exists() or json.loads(first.read_text()).get('phraseCheck'):
+        data['voices'] = {k:[] for k in sections}
     path = args.folder/'music.json'
     with path.open('x') as f:
         json.dump(data,f,ensure_ascii=False,indent=2)
-    print(path,'逐段填实际听感，见 references/music.md')
+    print(path,'逐段填实际听感。说唱、讲话、唱歌留整句，DJ phrase 检查剪口，见 references/music.md')
 
 
 def audit(data, cfg, file, dj, pair, modern=False):

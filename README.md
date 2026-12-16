@@ -1,6 +1,6 @@
 # Manipula & XIAODAI · DJ Studio
 
-A production skill for DJ edits and mashups. Prepare phrase cards, choose a transition, compare level-matched alternatives and revisit earlier listening notes. The agent instructions and listening interface are in Chinese.
+A production skill for single-track remixes, DJ edits and mashups. Prepare phrase cards, choose a transition, compare level-matched alternatives and revisit earlier listening notes. The agent instructions and listening interface are in Chinese.
 
 ## Quick start
 
@@ -11,10 +11,19 @@ skill=.agents/skills/edm-dj-producer
 dj="$skill/scripts/dj.py"
 python3 -B "$dj" start
 python3 -B "$dj" plan "$skill/references/example.json"
+python3 -B "$dj" plan "$skill/references/duo.json"
+python3 -B "$dj" plan "$skill/references/trio.json"
+python3 -B "$dj" plan "$skill/references/exchanges.json"
 python3 -B "$skill/scripts/test_dj.py"
 ```
 
 Edit a local copy of the [cue sheet](.agents/skills/edm-dj-producer/references/example.json). Times are seconds. Mark audible conditions using the first value of each [strategy](.agents/skills/edm-dj-producer/references/strategies.json). The planner uses your annotations and retrieves relevant past decisions. Confirm downbeats, key and hook placement by ear.
+
+### Vocal and backing changes
+
+Use the [listening guide](.agents/skills/edm-dj-producer/references/exchanges.md) and [practice arrangement](.agents/skills/edm-dj-producer/references/exchanges.json) to mark complete vocal phrases, the first sign of the new backing, the bass handoff and the landing separately. The planner reports gaps and overlaps. Try the new accompaniment under the outgoing singer, or bring the incoming singer into the old build. For call and response, establish the gap first, trade full lines, then listen again with the last reply muted.
+
+For a new session, request `--require split weave` on the music command when testing both. Keep different audio pairs for the two decisions. An annotated seam using one of these techniques needs a listening trial and the corresponding comparison at audit. These checks preserve the 1.4 session format.
 
 ## Arrange and review a full mix
 
@@ -34,6 +43,8 @@ prep → design → trials → listen → review → audit → render → qa →
 ```
 
 ## Listen inside each section
+
+For a [single-track remix](.agents/skills/edm-dj-producer/references/remix.md), assign an ID to each musical section. Compare two arrangements, identify the hook to keep and audition a new part against the original and a version with that part muted. Give the last note and any effects time to decay within the requested duration.
 
 Use the [section review guide](.agents/skills/edm-dj-producer/references/music.md) to compare the earliest demo with the same phrase in the new mix, even if it moved. Pick both start times by ear. This example compares 12 seconds beginning at 3.5 and 95.25 seconds. The command resamples both excerpts and matches their loudness. It leaves source audio untouched.
 
@@ -58,6 +69,21 @@ python3 -B "$dj" verify master.wav listen.mp3 --frames 5292000 --copy deliver.mp
 
 Take the expected frame count from the arrangement including its tail. The example uses 120 seconds at 44.1 kHz. Omit `--copy` when auditioning the exact file for delivery. The verifier decodes both files to the end. Record actual listening intervals in `qa.delivery.windows` and listen through the last note. The close step compares the delivery file with the audition by SHA-256. Deliver MP3 by default and keep the master local.
 
+Check the loudness and true peak reported for the encoded file. If the peak exceeds 0 dBTP, leave more headroom in the master, encode again and audition the replacement. After closing a mix, draft the listening guide with the command below. Verify the song titles and section times against the actual release and include them with the MP3.
+
+```sh
+python3 -B "$dj" tracklist "$task"
+```
+
+## Add synchronized lyrics on request
+
+Keep the approved MP3 intact. Follow the [bilingual lyrics guide](.agents/skills/edm-dj-producer/references/lyrics.md) to time each phrase against the actual mix. Set `lines` to the private cue JSON and `new_mp3` to an unused path. Check seeking and playback in the intended player before reporting compatibility.
+
+```sh
+python3 -B "$dj" lyrics "$task" "$lines" "$new_mp3"
+python3 -B "$dj" lyrics "$task" "$lines" "$new_mp3" --check
+```
+
 ## Run a standalone listening test
 
 Supply three aligned PCM WAV files of identical length, sample rate and channel count. Print the same MIDI phrase with two sounds, without the backing track. Trim the full test to the intended transition window.
@@ -79,7 +105,13 @@ python3 -B "$dj" start
 
 Use idea for proposals, tested for trials, revise for requested changes and accepted only for explicit approval. [Example listening notes](.agents/skills/edm-dj-producer/references/history.example.jsonl) illustrate the record format. Keep actual history, source files and audition folders under .dj-private/ on your own machine. Review files individually before sharing.
 
+For a full mix explicitly approved by the listener, add `--release .dj-private/Session` to the `log` command with status `accepted`. This checks the closed session and records the release path and hash locally. The next `start` checks recent approved files. Keep later edits in separate sessions.
+
 ## Changelog
+
+2026-12-16 · v1.5 adds separate vocal and accompaniment cues, call and response, returning hooks, a worked phrase map and audio comparison checks.
+
+2026-12-15 · v1.4 workflow update adds [two- and three-track examples](.agents/skills/edm-dj-producer/references/remix.md), checks for changes in the backing track, vocal handoffs and room sound, an optional minimum duration, and local references to approved releases.
 
 2026-12-14 · v1.4 adds beat comparisons, separate checks for feedback inside a section, section length reviews and verification of the audio delivered to the listener. Existing v1.2 and v1.3 sessions retain their original checks.
 

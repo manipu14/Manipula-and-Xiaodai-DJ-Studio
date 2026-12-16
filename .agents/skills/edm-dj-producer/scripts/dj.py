@@ -17,6 +17,31 @@ def records():
     return [json.loads(x) for x in history.read_text().splitlines() if x.strip()] if history.exists() else []
 
 
+def current_feedback(rows):
+    """Set aside withdrawn edit requests in prompts, retaining the original log."""
+    closed, visible = set(), []
+    for row in reversed(rows):
+        key = (row['cue'], row['strategy'])
+        if row['status'] == 'revise' and key in closed:
+            continue
+        if row['status'] == 'withdrawn':
+            closed.add(key)
+        visible.append(row)
+    return visible[::-1]
+
+
+def baseline(row):
+    """Show what the listener approved, without silently following a replaced file."""
+    from gates import digest
+    ref = row['release']
+    try:
+        intact = digest(ref['file']) == ref['sha256']
+    except OSError:
+        intact = False
+    label = '已验收对照' if intact else '原验收文件缺失或已变，先找回原件'
+    print(label,ref['version'],ref['file'],ref['sha256'][:12])
+
+
 def plan(card):
     clips = {x['id']: x for x in card['clips']}
     assert len(clips) == len(card['clips']), 'duplicate clip'
@@ -31,11 +56,18 @@ def plan(card):
     ratio = rest / card['duration']
     print(f'休息 {rest:g}s / {ratio:.1%}', '超过25%，复核新长混剪' if ratio > .25 else '')
     previous = None
-    history_rows = records()
+    history_rows = current_feedback(records())
     moments = [dict(m, **{'from':m['id'], 'to':m['id']}) for m in card.get('moments',[])]
     for s in sorted(card['seams'] + moments, key=lambda x: x['at']):
         assert 0 <= s['at'] <= card['duration'] and s['from'] in clips and s['to'] in clips
         tags = set(s['tags'])
+        notes = []
+        if 'exchange' in s:
+            import exchanges
+            inferred, notes = exchanges.plan(s['exchange'], card['duration'])
+            tags.update(inferred)
+        if {'bed_first','voice_first'} <= tags:
+            raise ValueError('exchange 先换底和先换人声只能选一个')
         unknown = tags - {v[0] for v in rules.values()}
         if unknown:
             raise ValueError(unknown)
@@ -43,14 +75,20 @@ def plan(card):
             tags.discard('hidden_hook')
         options = [k for k, v in rules.items() if v[0] in tags and k != 'plain']
         options.append('plain')
-        priority = ('unstack','bar','drift','pulse','chords','space','hook','reprise')
-        if len(options) > 2 and previous == options[0] and previous not in priority:
+        priority = ('sentence','unstack','bar','drift','pulse','chords','space','hook','reprise')
+        if 'exchange' in s:
+            # Keep repairs and the phrase pattern ahead of incidental arrangement tags.
+            order = priority + ('breath','entrance','room','handoff','weave','callback','underlay','lead_in')
+            options.sort(key=lambda k: order.index(k) if k in order else len(order))
+        elif len(options) > 2 and previous == options[0] and previous not in priority:
             options[0], options[1] = options[1], options[0]
         if s['from'] == s['to']:
             print(s['at'], '段内', s['from'], s['why'])
         else:
             previous = options[0]
             print(s['at'], s['from'], '→', s['to'], s['why'])
+        for note in notes:
+            print('回听',note)
         for label, k in zip(['首试','备选'], options):
             print(label, k, *rules[k][1:])
             for h in [r for r in history_rows if r['strategy'] == k][-3:]:
@@ -110,7 +148,7 @@ def audition(args):
 <style>body{margin:10vh auto;max-width:640px;background:#111826;color:#fafafa;font:18px system-ui}
 button{font:inherit;padding:12px;margin:5px;border:0;border-radius:8px;background:#9bf5d1}
 audio{width:100%}</style><h1>Manipula &amp; XIAODAI</h1>
-<p>先跟拍，再听尾字和新主角。记下第一次认出的秒数。</p>
+<p>说唱、讲话、唱歌都听整句。气口、弱起、收字和拖音是否完整？有没有混入前后句的残字？再听鼓和新主角。记下秒数。</p>
 <audio id="player" controls loop src="1.wav"></audio><p id="label">1</p>
 <script>function pick(n){const p=document.querySelector('audio'),t=p.currentTime;
 p.src=n+'.wav'; p.currentTime=t; p.play();document.querySelector('#label').textContent=n}</script>"""
@@ -161,10 +199,16 @@ def main():
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest='cmd',required=True)
     sub.add_parser('start')
+    sub.add_parser('tracklist',help='按已核对的交付件列本版时间、歌名和修改听点').add_argument('folder',type=Path)
+    lyric = sub.add_parser('lyrics',help='为已核对的 MP3 另存逐句双语歌词，或只读核对')
+    for key in ('folder','lines','mp3'):
+        lyric.add_argument(key,type=Path)
+    lyric.add_argument('--check',action='store_true',help='只读比对歌词版、同名 LRC 和原片')
     ctx = sub.add_parser('context')
     for key in ('folder','cuts','out'):
         ctx.add_argument(key,type=Path)
     sub.add_parser('plan').add_argument('card',type=Path)
+    sub.add_parser('phrase',help='检查人声整句、淡入淡出和相邻残字').add_argument('card',type=Path)
     import music
     t = sub.add_parser('timing', help='按配对的参照拍和实测拍计算早晚，不移动音频')
     t.add_argument('pairs',type=Path)
@@ -189,8 +233,9 @@ def main():
     log = sub.add_parser('log')
     log.add_argument('cue')
     log.add_argument('strategy',choices=rules)
-    log.add_argument('status',choices=['idea','tested','revise','accepted'])
+    log.add_argument('status',choices=['idea','tested','revise','withdrawn','accepted'])
     log.add_argument('note')
+    log.add_argument('--release',type=Path,help='本人已明确验收的整曲版本目录，仅用于 accepted')
     for name in ['compare','make']:
         p = sub.add_parser(name)
         p.add_argument('--blind',action='store_true')
@@ -202,13 +247,24 @@ def main():
     gate.add_argument('stage',choices=gates.stages)
     gate.add_argument('command',nargs=argparse.REMAINDER)
     args = parser.parse_args()
-    if args.cmd in ('music','match','timing','verify'):
+    if args.cmd in ('music','match','timing','verify','tracklist','lyrics','phrase'):
         try:
+            if args.cmd=='phrase':
+                import voices
+                rows = voices.check(json.loads(args.card.read_text()),shape)
+                print('PASS',len(rows),'处已标人声剪口。只核时间范围，仍须听原声、剪后人声和实际混音。')
+                return
+            if args.cmd=='lyrics':
+                import lyrics
+                return lyrics.run(args)
+            if args.cmd=='tracklist':
+                import delivery
+                return delivery.tracklist(args.folder)
             if args.cmd=='timing':
                 return music.timing(json.loads(args.pairs.read_text()))
             if args.cmd=='verify':
                 import delivery
-                return delivery.verify(args)
+                return delivery.verify(args, meter)
             return music.new(args) if args.cmd=='music' else match(args)
         except (OSError, ValueError, KeyError, TypeError, IndexError, subprocess.CalledProcessError) as exc:
             parser.error('BLOCK '+args.cmd+' '+str(exc))
@@ -223,23 +279,49 @@ def main():
             parser.error('BLOCK '+args.stage+' '+str(exc))
     if args.cmd == 'start':
         rows = records()
-        print('DJ Studio v1.4 |',len(rules),'strategies |',len(rows),'notes')
+        print('DJ Studio v1.5 |',len(rules),'strategies |',len(rows),'notes')
         if Path('EDM混剪偏好.md').exists():
             print('先读 EDM混剪偏好.md')
-        for h in [r for r in rows[:-6] if r['status']=='revise'][-6:] + rows[-6:]:
-            print(*h.values())
-        print('读 references/music.md，DJ music 目录 [--refs 样板索引.json] [--require weave bridge mute outside]。')
+        if rows:
+            print('历史听评，按版本和本次要求取用')
+        visible = current_feedback(rows)
+        for h in [r for r in visible[:-6] if r['status']=='revise'][-6:] + visible[-6:]:
+            print(h['cue'],h['strategy'],h['status'],h['note'],h.get('date',''))
+        approved = {r['release']['sha256']:r for r in rows if r['status']=='accepted' and r.get('release')}
+        for h in list(approved.values())[-3:]:
+            baseline(h)
+        print('读 references/music.md，DJ music 目录 [--refs 样板索引.json] [--require split weave bridge mute outside]。')
+        print('遇到换底、接唱、同曲和声或编织，先读 references/exchanges.md，DJ plan .agents/skills/edm-dj-producer/references/exchanges.json。分别标完整人声、换底、低频和落点。分开试 split 与 weave，先听干净版。')
+        print('听评先对齐实交版和原声。没查到就直说，听不清就标待核。已撤回的点不据此返工。')
+        print('说唱、讲话、唱歌都留整句。换鼓与换人声分别定时，保留气口、弱起、收字和拖音，淡出不能吞字。断句标 cut_sentence，DJ phrase 文件.json 核剪口。')
+        print('先分单曲、双曲混搭或主题串烧，加读 references/remix.md。用 plan 看 references/duo.json 和 references/trio.json，标 backing_change 查换底、third_voice 试第三声部进出。指定时长下限时在 scope 写 minimum 秒，上限写 limit 秒，均含尾音。')
+        print('人声接龙用完整句，分听伴奏、干湿人声，再连听到主歌。换气、残字、空间跳变标 rushed_exchange、stray_syllable、scene_jump。开场慢、重复无发展、尾段乱可标 slow_intro、static_repeat、busy_outro。')
         print('先听开场、原小样与上版。四至六句只提醒检查无变化的独放，保护段落发展。DJ match 新目录 秒数 样板 起秒 本版 起秒。')
         print('接缝列 focus，段内反馈另列 inside。查双鼓、末拍、前中后漂移。DJ timing 配对拍点.json。改长短后按同一句回找。')
         print('母带和实际试听件解码到尾。DJ verify 母带.wav 试听.mp3 --frames 时间线帧数 [--copy 交付.mp3]。默认只交 MP3。')
         print('先拆必留动机，听前曲后续和后曲前奏。DJ context 任务目录 cuts.json 新目录。再试不同编排，完整听桥两端。')
         print('整曲必走 gate 目录 prep → design → trials → listen → review → audit → render -- 命令 → qa → close，见 references/gates.md')
+        print('每次发音频随文列本版时间、歌名和修改听点。整曲 close 后用 DJ tracklist 目录 起草，局部试听用片内时间。')
+        print('需同步歌词时读 references/lyrics.md。DJ lyrics 目录 逐句.json 新副本.mp3 另存双语版，拖动进度复查。')
     elif args.cmd == 'plan':
-        plan(json.loads(args.card.read_text()))
+        try:
+            plan(json.loads(args.card.read_text()))
+        except (OSError, ValueError, KeyError, TypeError, AssertionError, IndexError) as exc:
+            parser.error('BLOCK plan '+str(exc))
     elif args.cmd == 'log':
+        row = dict(cue=args.cue,strategy=args.strategy,status=args.status,note=args.note,
+                   date=datetime.datetime.now().astimezone().isoformat())
+        if args.release is not None:
+            if args.status != 'accepted':
+                parser.error('BLOCK 仅本人明确验收的整曲可用 --release')
+            import delivery
+            try:
+                scope,_,qa = delivery.closed_release(args.release)
+                out = qa['delivery']
+                row['release'] = dict(version=scope['version'],file=out['release'],sha256=out['sha256'])
+            except (OSError,ValueError,KeyError,TypeError,IndexError) as exc:
+                parser.error('BLOCK 验收对照 '+str(exc))
         history.parent.mkdir(exist_ok=True,parents=True)
-        row = dict(vars(args),date=datetime.datetime.now().astimezone().isoformat())
-        del row['cmd']
         with history.open('a') as f:
             print(json.dumps(row,ensure_ascii=False),file=f)
     else:

@@ -1,0 +1,102 @@
+{
+  "duration": 48,
+  "rests": [],
+  "clips": [
+    {
+      "id": "A",
+      "role": "lead",
+      "range": [
+        0,
+        48
+      ],
+      "bpm": 120,
+      "key": "Am",
+      "hook": "主曲铜管",
+      "energy": 4,
+      "assets": [
+        "drums",
+        "bass",
+        "brass",
+        "vocal"
+      ]
+    },
+    {
+      "id": "B",
+      "role": "guest",
+      "range": [
+        12,
+        20
+      ],
+      "bpm": 120,
+      "key": "Am",
+      "hook": "客唱一句",
+      "energy": 4,
+      "assets": [
+        "vocal"
+      ]
+    },
+    {
+      "id": "C",
+      "role": "guest",
+      "range": [
+        20,
+        36
+      ],
+      "bpm": 120,
+      "key": "Am",
+      "hook": "第三人先呼后答",
+      "energy": 4,
+      "assets": [
+        "vocal"
+      ]
+    }
+  ],
+  "seams": [
+    {
+      "at": 12,
+      "from": "A",
+      "to": "B",
+      "tags": [
+        "shared_bed"
+      ],
+      "why": "先核双曲原有的接唱和伴奏"
+    },
+    {
+      "at": 20,
+      "from": "B",
+      "to": "C",
+      "tags": [
+        "third_voice",
+        "rushed_exchange"
+      ],
+      "why": "比较客唱收尾一次和两次，听第三人能否完整起句"
+    },
+    {
+      "at": 36,
+      "from": "C",
+      "to": "A",
+      "tags": [
+        "third_voice"
+      ],
+      "why": "第三人唱一轮就走或再答一句，哪种更能接住主唱"
+    }
+  ],
+  "moments": [
+    {
+      "id": "C",
+      "at": 22.7,
+      "tags": [
+        "stray_syllable"
+      ],
+      "why": "借用了另一次重复的干净字头，单核句中拼接"
+    },
+    {
+      "id": "A",
+      "at": 38,
+      "tags": [
+        "backing_change"
+      ],
+      "why": "主唱回来后只减铜管，听鼓和低音是否接得住"
+    }
+  ]
+}

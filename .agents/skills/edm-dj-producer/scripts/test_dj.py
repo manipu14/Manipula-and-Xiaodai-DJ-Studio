@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from gates import duration_bounds
 
 script = Path(__file__).resolve().with_name('dj.py')
 example = script.parents[1] / 'references/example.json'
@@ -19,11 +20,49 @@ def run(*args, ok=True, error=None):
     return r.stdout
 
 
+window = dict(minimum=360,limit=600)
+for seconds in [360,482.4,600]:
+    duration_bounds(window,seconds)
+duration_bounds(dict(limit=1800),1.5)
+for cfg,seconds in [(window,x) for x in (359.9999,600.0001,float('nan'),True)] + [
+        (dict(limit=20),0), (dict(limit=float('inf')),5), (dict(minimum=-1,limit=20),3),
+        (dict(minimum=True,limit=20),3)]:
+    try:
+        duration_bounds(cfg,seconds)
+    except ValueError:
+        continue
+    raise AssertionError((cfg,seconds))
+print('PASS inclusive duration bounds and legacy maximum')
+
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     run('log', 'demo', 'morph', 'tested', 'check pickup')
-    assert 'check pickup' in run('start')
+    intro = run('start')
+    assert '没查到就直说' in intro and '说唱、讲话、唱歌都留整句' in intro
+    assert 'check pickup' in intro and 'references/remix.md' in intro
+    assert (example.parent/'remix.md').is_file()
     assert 'check pickup' in run('plan', example)
+    run('log','0:05 A','morph','revise','obsolete request')
+    run('log','0:05 B','morph','revise','keep other cue')
+    run('log','0:05 A','pulse','revise','keep other strategy')
+    run('log','0:05 A','morph','withdrawn','user withdrew after checking')
+    intro = run('start')
+    assert 'obsolete request' not in intro and 'obsolete request' not in run('plan',example)
+    assert 'keep other cue' in intro and 'keep other strategy' in intro
+    assert 'obsolete request' in (folder/'.dj-private/history.jsonl').read_text()
+    run('log','0:05 A','morph','revise','new feedback')
+    assert 'new feedback' in run('start')
+    assert 'duo.json' in intro and '双曲混搭' in intro
+    demo = run('plan', example.parent/'duo.json')
+    for first in ('pair','breath','entrance','room','bed'):
+        assert '首试 ' + first + ' ' in demo
+    assert '备选 relay ' in demo
+    assert 'trio.json' in intro
+    trio = run('plan', example.parent/'trio.json')
+    assert trio.count('首试 third ') == 2 and '备选 breath ' in trio
+    assert '首试 entrance ' in trio and '首试 bed ' in trio
+    library = json.loads((example.parent/'strategies.json').read_text())
+    assert len({v[0] for v in library.values()}) == len(library)
     card = json.loads(example.read_text())
     card['rests'] = [[0,6],[4,9]]
     for tag, choice in [('lost_pulse','pulse'),('hidden_hook','hook'),('new_pattern','preview')]:
@@ -37,12 +76,44 @@ with tempfile.TemporaryDirectory() as tmp:
     assert '首试 plain' in run('plan','test.json')
     assert '首试 opening' in run('plan',example)
     card['moments'] = card['moments'][:1]
-    for tag,choice in [('double_drums','unstack'),('tempo_drift','drift'),('cut_bar','bar'),
+    for tag,choice in [('cut_sentence','sentence'),('double_drums','unstack'),('tempo_drift','drift'),('cut_bar','bar'),
                        ('lost_arc','reprise'),('same_song','handoff'),('interlock','weave'),('foreign_layer','strip'),
-                       ('static_solo','develop'),('weaker_demo','restore'),('detour','bridge')]:
+                       ('static_solo','develop'),('weaker_demo','restore'),('detour','bridge'),
+                       ('slow_intro','early'),('static_repeat','variation'),('busy_outro','ending')]:
         card['moments'][0]['tags']=[tag]
         (folder/'test.json').write_text(json.dumps(card))
         assert '首试 '+choice in run('plan','test.json')
+    assert 'exchanges.json' in intro and 'split weave' in intro
+    sheet = example.parent/'exchanges.json'
+    demo = run('plan',sheet)
+    assert [r.split()[1] for r in demo.splitlines() if r.startswith('首试 ')] == [
+        'underlay','lead_in','weave','handoff']
+    assert all(v in demo for v in ('+7.85s','-8.00s','共唱 88–88.4s','低频留空','换底顺序待核'))
+    base = json.loads(sheet.read_text())
+    seam = base['seams'][0]
+    cue = seam['exchange']
+    def try_cue(exchange, tags=(), ok=True):
+        isolated = dict(base,moments=[],seams=[dict(seam,exchange=exchange,tags=tags)])
+        (folder/'cue.json').write_text(json.dumps(isolated))
+        return run('plan','cue.json',ok=ok,error=None if ok else 'exchange')
+    for bad in (None, {},dict(cue,land=True),dict(cue,bed=-1),dict(cue,land=97),
+                dict(cue,bed=float('nan')),dict(cue,low=[None,8]),dict(cue,low=[8]),
+                dict(cue,lines=[['B',7,8],['A',6,7]]),dict(cue,lines=[['A',3,4],['A',5,6]]),
+                dict(cue,lines=[['A',4,4],['B',4,5]]),dict(cue,typo=1)):
+        try_cue(bad, ok=False)
+    try_cue(cue, ['voice_first'], ok=False)
+    assert '首试 underlay ' in try_cue(dict(cue,bed=11.8))
+    assert '首试 sentence ' in try_cue(cue,['cut_sentence'])
+    assert '首试 breath ' in try_cue(cue,['rushed_exchange'])
+    assert '首试 callback ' in try_cue(cue,['return_hook'])
+    assert '首试 recall ' in try_cue(dict(cue,bed=None),['theme_return'])
+    assert '首试 lead_in' not in try_cue(dict(cue,bed=None))
+    doubled = [[r,i,i+1] for i in (2,4,6,8) for r in ('A','B')]
+    assert '首试 weave' not in try_cue(dict(cue,lines=doubled))
+    nested = [['A',3,10],['B',4,5],['B',6,8],['B',11,12]]
+    result = try_cue(dict(cue,lines=nested,low=[9,7]))
+    assert result.count('共唱')==2 and '低频重叠' in result and '10–11s 句间空位' in result
+    print('PASS split handoffs, full phrases, turn-taking, overlap and timing guards')
     for i, freq in enumerate([110,330,660,880,220]):
         subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i',
                         f'sine=f={freq}:d={1 if i == 3 else 2}',f'{i}.wav'],cwd=folder,check=True)
@@ -82,12 +153,20 @@ with tempfile.TemporaryDirectory() as tmp:
     run('verify','2.wav','2.wav','--frames','88200',ok=False,error='格式')
     run('verify','2.wav','2.wav','--frames','88200','--format','wav')
     run('verify','2.wav','2.mp3','--frames','88200','--copy','1.mp3',ok=False,error='副本')
-    out = json.loads(run('verify','2.wav','2.mp3','--frames','88200').splitlines()[-1])
+    measured = run('verify','2.wav','2.mp3','--frames','88200')
+    assert '实际试听件' in measured and 'dBTP' in measured and '过载' not in measured
+    out = json.loads(measured.splitlines()[-1])
     assert not out['windows'] and len(out['sha256'])==64
+    subprocess.run(['ffmpeg','-v','error','-i','2.wav','-af','volume=12',
+                    '-c:a','pcm_f32le','hot.wav'],cwd=folder,check=True)
+    hot = run('verify','2.wav','hot.wav','--frames','88200','--format','wav')
+    assert '过载' in hot and json.loads(hot.splitlines()[-1])['windows']==[]
     print('PASS paired beats, full decoding, wrong format, premature tail and changed copy')
 
     scope=dict(ids=['A','B'],limit=40,focus=['00:10'],inside=['00:11'],version='check_v1',
                allSeams=True,musicChecks=['mute'],source='previous')
+    save('scope',dict(scope,minimum=41))
+    gate('prep',ok=False,error='核时长范围')
     save('scope',dict(scope,inside=['00:10']))
     gate('prep',ok=False,error='唯一')
     save('scope',scope)
@@ -97,24 +176,40 @@ with tempfile.TemporaryDirectory() as tmp:
     clip=dict(sources=['0.wav'],cut='1.wav',bpm=120,energy=3,beat='down',harmony='C',hook='bass',stems='keys',phrase='bar 2',out=2,**{'in':0})
     save('prep',dict(clips={'A':clip,'B':clip},alternates={'00:10':dict(path='2.wav',fit='kick')}))
     gate('prep')
-    assert json.loads((folder/'prep.pass').read_text())['workflow']=='1.4'
+    stamp=json.loads((folder/'prep.pass').read_text())
+    assert stamp['workflow']=='1.4' and stamp['phraseCheck']==1
+    # A legacy, already opened project can use the standalone check without replacing its cards.
+    (folder/'old').mkdir()
+    save('old/scope',scope)
+    (folder/'old/prep.pass').write_text(json.dumps(dict(workflow='1.4')))
+    run('music','old')
+    assert 'voices' not in json.loads((folder/'old/music.json').read_text())
     card=json.loads(example.read_text())
-    card['seams'][0].update(at=1,main='pulse',reject='overlap')
+    card['seams'][0].update(at=1,main='underlay',reject='overlap',
+        exchange=dict(bed=.5,land=1,low=[1,1],lines=[['A',.2,.9],['B',1,1.8]]))
+    card['clips'][0]['title']='Song A × Song B'
+    card['clips'][1]['hook']='Song C'
     save('card',card)
     design=dict(card='card.json',orders=[dict(ids=list(o),rough=f'{i}.wav',heard=o) for i,o in enumerate(['AB','BA'])],fixes={'00:10':'kick'})
     save('design',design)
+    save('card',dict(card,duration=40.1))
+    gate('design',ok=False,error='全曲时长')
+    save('card',card)
     gate('design',ok=False,error='00:11')
     design['fixes']['00:11']='restore pickup'
     save('design',design)
     sweep=dict(problem='rush',test='count four',seams={})
     save('sweep',sweep)
     gate('design',ok=False)
-    sweep['seams']['1']=dict(heard='rush',action='move kick',trial='00:10')
+    sweep['seams']['1']=dict(heard='voice',action='move bed',trial='',keepReason='skip')
+    save('sweep',sweep)
+    gate('design',ok=False,error='须关联试接')
+    sweep['seams']['1']['trial']='00:10'
     save('sweep',sweep)
     gate('design')
     run('compare','--blind','blind','0.wav','1.wav')
     assert not (folder/'blind/key.json').exists()
-    trials={'00:10':dict(window='0-2',blind='blind',methods=dict(A='pulse',B='relay'))}
+    trials={'00:10':dict(window='0-2',blind='blind',methods=dict(A='plain',B='underlay'))}
     save('trials',trials)
     gate('trials',ok=False,error='00:11')
     run('compare','--blind','inside','2.wav','4.wav')
@@ -140,10 +235,35 @@ with tempfile.TemporaryDirectory() as tmp:
     save('audit',{'00:10':audit,'00:11':dict(audit,before='2.wav',after='4.wav')})
     gate('audit',ok=False)
     save('refs',dict(A='0.wav'))
-    run('music','.', '--refs','refs.json','--require','weave','bridge','outside')
+    run('music','.', '--refs','refs.json','--require','split','weave','bridge','outside')
     run('music','.',ok=False)
     data=json.loads((folder/'music.json').read_text())
     assert data['sections']['A']['reference']=='0.wav'
+    assert 'split' in data['tests'] and 'weave' in data['tests']
+    assert data['voices']==dict(A=[],B=[])
+    voice=dict(id='v1',kind='唱歌',ref='0.wav',take=[.2,1.65],protect=[.3,1.5],
+               neighbors=[.15,1.7],fade=[.1,.15],heard='pickup to release, no next word')
+    for mode in ('说唱','讲话','唱歌'):
+        save('piece',dict(voices=dict(A=[dict(voice,kind=mode)])))
+        assert '只核时间' in run('phrase','piece.json')
+    for changes,msg in [
+        (dict(take=[.36,1.65],fade=[0,0]),'首字'),(dict(fade=[.11,0]),'气口'),
+        (dict(take=[.2,1.49],fade=[0,0]),'收音'),(dict(fade=[0,.17]),'拖音'),
+        (dict(take=[.1,1.65]),'残音'),(dict(take=[.2,1.8]),'下句开头'),
+        (dict(protect=[1,.5]),'整句范围'),(dict(take=[.2,2.01]),'素材长度'),
+        (dict(fade=[-1,0]),'fade'),(dict(neighbors=[]),'neighbors'),
+        (dict(protect=[True,1]),'protect'),(dict(protect=[0,float('nan')]),'protect'),
+        (dict(heard='待听'),'heard'),(dict(ref='absent.wav'),'BLOCK')]:
+        save('piece',dict(voices=dict(A=[dict(voice,**changes)])))
+        run('phrase','piece.json',ok=False,error=msg)
+    save('piece',dict(voices=dict(A=[voice,voice])))
+    run('phrase','piece.json',ok=False,error='重复')
+    save('piece',dict(voices=dict(A=dict(uncut='original')),sections={'A':None}))
+    run('phrase','piece.json',ok=False,error='主段 sections')
+    save('piece',dict(voices=dict(A=[dict(voice,neighbors=[None,None])],C=dict(instrumental='bass only'))))
+    run('phrase','piece.json')
+    print('PASS phrase onset, breaths, complete tails, fades and neighboring syllables')
+    data['voices']=dict(A=[voice],B=dict(uncut='continuous source with original decay'))
     data.update(opening='pickup',ending='release')
     for row in data['sections'].values():
         row.update(hook='reprise',soloLines=4,inside='aligned',layers='dry',pulse='final clap',arc='keep answer')
@@ -155,6 +275,11 @@ with tempfile.TemporaryDirectory() as tmp:
     save('music',data)
     gate('audit',ok=False)
     data['sections']['B']['turn']='last two phrases resolve'
+    save('music',dict(data,required=['weave']))
+    gate('audit',ok=False,error='缺分声部或编织的听音对照 split')
+    data['tests']['split']=dict(before='0.wav',after='4.wav',heard='same voice, earlier backing')
+    save('music',dict(data,tests=dict(data['tests'],split=data['tests']['weave'])))
+    gate('audit',ok=False,error='请分别试听不同处理')
     for key in ['arc','pulse']:
         save('music',dict(data,sections=dict(data['sections'],A=dict(data['sections']['A'],**{key:''}))))
         gate('audit',ok=False,error=key)
@@ -163,6 +288,14 @@ with tempfile.TemporaryDirectory() as tmp:
                     dict(tests=dict(data['tests'],mute=dict(before='0.wav',after='0.wav',heard='same')))]:
         save('music',dict(data,**invalid))
         gate('audit',ok=False)
+    for rows,msg in [(None,'缺人声剪口'),(dict(A=[voice]),'覆盖主段'),(dict(A=[],B=data['voices']['B']),'缺人声进出'),
+                     (dict(A=[voice],B=dict(instrumental='no words')),'独唱'),
+                     (dict(A=[dict(voice,fade=[0,.25])],B=data['voices']['B']),'拖音')]:
+        old=dict(data,voices=rows)
+        if rows is None:
+            del old['voices']
+        save('music',old)
+        gate('audit',ok=False,error=msg)
     save('music',data)
     gate('audit')
     save('music',dict(data,ending='changed later'))
@@ -188,6 +321,14 @@ with tempfile.TemporaryDirectory() as tmp:
     save('qa',qa)
     gate('qa',ok=False,error='主段 B')
     qa['music']['sections']['B']['at']=1.25
+    save('qa',qa)
+    gate('qa',ok=False,error='复听实交人声')
+    for span in [[.3,1.2],[.3,2.01]]:
+        qa['music']['voices']=dict(v1=dict(span=span,heard='short'))
+        save('qa',qa)
+        gate('qa',ok=False,error='实交区间')
+    # A complete voice can land on the other side of the backing transition at 1.2s.
+    qa['music']['voices']=dict(v1=dict(span=[.3,1.5],heard='tail clear over backing'))
     qa['anchors']={'00:10':dict(id='A',at=.3,phrase='same lyric')}
     save('qa',qa)
     gate('qa',ok=False,error='找回')
@@ -208,7 +349,55 @@ with tempfile.TemporaryDirectory() as tmp:
     run('log','check_v1 00:10 A','pulse','tested','stable')
     gate('close',ok=False,error='00:11')
     run('log','check_v1 00:11 B','bar','tested','pickup')
-    gate('close')
+    run('tracklist','.',ok=False,error='尚未 close')
+    decision = ('log','check_v1 全曲','weave','accepted','fixture','--release','.')
+    run(*decision,ok=False,error='尚未 close')
+    assert 'tracklist' in gate('close')
+    assert '已验收对照' not in run('start')
+    run('log','demo','pair','tested','fixture','--release','.',ok=False,error='仅本人')
+    run(*decision)
+    assert '已验收对照 check_v1 copy.mp3' in run('start')
+    assert json.loads((folder/'.dj-private/history.jsonl').read_text().splitlines()[-1])['release']['sha256']==out['sha256']
+    sheet = run('tracklist',folder)
+    assert '00:00 Song A × Song B' in sheet and '00:01 Song C' in sheet
+    assert '00:01 Song C new answer' in sheet and '00:11' not in sheet
+    assert run('tracklist','.')==sheet
+    assert 'references/lyrics.md' in intro and (example.parent/'lyrics.md').is_file()
+    lines = [dict(ms=70,end=450,orig='はじめ',zh='开场'),dict(ms=875,end=1950,orig='Again',zh='再来')]
+    lyric = ('lyrics','.','lines.json','words/out.mp3')
+    for change in [dict(ms=449),dict(ms=True),dict(end=2001),dict(zh=''),dict(orig='two\nlines')]:
+        save('lines',[lines[0],dict(lines[1],**change)])
+        run(*lyric,ok=False,error='第 2 句')
+    assert not (folder/'words').exists()
+    save('lines',lines)
+    run(*lyric[:-1],'copy.mp3',ok=False,error='另存')
+    assert '2 句双语，1 次清屏' in run(*lyric)
+    run(*lyric,ok=False,error='已有文件')
+    run(*lyric,'--check')
+    side = folder/'words/out.lrc'
+    assert side.read_text().splitlines()==['[00:00.070]はじめ  ｜  开场','[00:00.450]','[00:00.875]Again  ｜  再来']
+    tagged = folder/'words/out.mp3'
+    result = tagged.read_bytes()
+    assert result.startswith(b'ID3\3') and b'SYLT' in result and b'USLT' in result
+    assert b'\x01mul\x02\x01' in result
+    assert 'Again  ｜  再来'.encode('utf-16-le')+b'\0\0\x00\x00\x03\x6b' in result
+    tagged.write_bytes(result.replace(b'SYLT',b'XXXX',1))
+    run(*lyric,'--check',ok=False,error='标签')
+    tagged.write_bytes(result[:-1]+bytes([result[-1]^1]))
+    run(*lyric,'--check',ok=False,error='音频流')
+    tagged.write_bytes(result)
+    side.write_text('[00:00.000]旧时间')
+    run(*lyric,'--check',ok=False,error='LRC')
+    print('PASS bilingual timestamps, silence, tag and audio protection, read-only check')
+    save('qa',dict(qa,anchors={}))
+    run('tracklist','.',ok=False,error='qa.json')
+    save('qa',qa)
+    shutil.copyfile(folder/'1.mp3',folder/'copy.mp3')
+    run('tracklist','.',ok=False,error='copy.mp3')
+    assert '原验收文件缺失或已变' in run('start')
+    run(*decision,ok=False,error='copy.mp3')
+    shutil.copyfile(folder/'2.mp3',folder/'copy.mp3')
+    assert run('tracklist','.')==sheet
     save('listen',{})
     gate('render',*render,ok=False)
     print('PASS staged render, blind notes, music trials, master timestamps, evidence changes and close')
