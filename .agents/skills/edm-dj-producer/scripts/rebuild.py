@@ -8,7 +8,9 @@ def finite(x):
 
 
 # Kept independent of the global rules so older plan cards need no new fields.
-tests = ('repatch', 'touch', 'depth', 'score', 'restrike')
+sound_tests = ('repatch', 'touch', 'depth', 'score', 'restrike')
+groove_tests = ('motif', 'offbeat', 'ride')
+tests = sound_tests + groove_tests
 
 
 def landing(cue, duration):
@@ -49,4 +51,7 @@ def plan(row, duration, rules):
         if r['outside']:
             notes.append('重音超出本版。重排留时或换完整乐句，再核时限。')
         notes.append('保留原位版。听尾音、弱起和下一句，再按实际小节重标全曲。')
+    if 'groove' in row or 'retime' in row:
+        import groove
+        notes.extend(groove.plan(row, duration))
     return notes

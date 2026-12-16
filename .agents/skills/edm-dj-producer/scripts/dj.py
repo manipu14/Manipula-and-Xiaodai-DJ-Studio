@@ -121,10 +121,12 @@ def ff(*args):
                           stdout=subprocess.PIPE, check=True, text=True).stdout
 
 
-def meter(path):
+def meter(path, frames=None):
     # loudnorm's input statistics are measured before processing.
+    crop = (f'atrim=start_sample={frames[0]}:end_sample={frames[1]},asetpts=PTS-STARTPTS,'
+            if frames else '')
     result = subprocess.run(['ffmpeg','-nostdin','-hide_banner','-i',str(path.resolve()),
-                             '-af','loudnorm=print_format=json','-f','null','-'],
+                             '-af',crop+'loudnorm=print_format=json','-f','null','-'],
                             stderr=subprocess.PIPE, check=True, text=True).stderr
     data, _ = json.JSONDecoder().raw_decode(result[result.rindex('{'):])
     level, peak = float(data['input_i']), float(data['input_tp'])
@@ -220,6 +222,9 @@ def main():
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest='cmd',required=True)
     sub.add_parser('start')
+    exercise = sub.add_parser('groove',help='用八小节练习分听动机、反拍短音与局部推拉')
+    exercise.add_argument('card',type=Path)
+    exercise.add_argument('out',type=Path)
     sketch = sub.add_parser('sketch',help='用本地音符卡生成两小节合成器练习分轨，不能代替实作对听')
     sketch.add_argument('card',type=Path)
     sketch.add_argument('out',type=Path)
@@ -236,6 +241,10 @@ def main():
     import music
     t = sub.add_parser('timing', help='按配对的参照拍和实测拍计算早晚，不移动音频')
     t.add_argument('pairs',type=Path)
+    b = sub.add_parser('balance', help='同窗分测全混、主唱和伴奏，复核换人时的远近变化')
+    b.add_argument('audio', type=Path, nargs=3, metavar='WAV', help='按全混、主唱、伴奏的顺序给出三条对齐轨')
+    b.add_argument('--starts', type=float, nargs='+', required=True, help='按顺序给出至少两个起秒')
+    b.add_argument('--length', type=float, required=True, help='每个比较窗的秒数')
     v = sub.add_parser('verify', help='完整解码母带和试听件，核时间线帧数和交付副本')
     v.add_argument('master',type=Path)
     v.add_argument('heard',type=Path)
@@ -271,8 +280,11 @@ def main():
     gate.add_argument('stage',choices=gates.stages)
     gate.add_argument('command',nargs=argparse.REMAINDER)
     args = parser.parse_args()
-    if args.cmd in ('sketch','music','match','timing','verify','tracklist','lyrics','phrase'):
+    if args.cmd in ('groove','sketch','music','match','timing','balance','verify','tracklist','lyrics','phrase'):
         try:
+            if args.cmd=='groove':
+                import groove
+                return groove.exercise(json.loads(args.card.read_text()),args.out)
             if args.cmd=='sketch':
                 import sketch
                 return sketch.render(json.loads(args.card.read_text())['sketch'],args.out)
@@ -289,6 +301,8 @@ def main():
                 return delivery.tracklist(args.folder)
             if args.cmd=='timing':
                 return music.timing(json.loads(args.pairs.read_text()))
+            if args.cmd=='balance':
+                return music.balance(args, shape, meter)
             if args.cmd=='verify':
                 import delivery
                 return delivery.verify(args, meter)
@@ -306,7 +320,7 @@ def main():
             parser.error('BLOCK '+args.stage+' '+str(exc))
     if args.cmd == 'start':
         rows = records()
-        print('DJ Studio v1.7 |',len(rules),'strategies |',len(rows),'notes')
+        print('DJ Studio v1.9 |',len(rules),'strategies |',len(rows),'notes')
         if Path('EDM混剪偏好.md').exists():
             print('先读 EDM混剪偏好.md')
         if rows:
@@ -319,7 +333,9 @@ def main():
             baseline(h)
         print('读 references/music.md，DJ music 目录 [--refs 样板索引.json] [--require split weave recast bookend bridge mute outside]。')
         print('遇到换底、接唱、同曲和声或编织，先读 references/exchanges.md，DJ plan .agents/skills/edm-dj-producer/references/exchanges.json。分别标完整人声、换底、低频和落点。分开试 split 与 weave，先听干净版。')
+        print('想多交织又怕抢词，按 exchange.articulation 标新词和持音，试双向接唱。换人忽远忽近，用 DJ balance 分测全混、主唱和伴奏，听原速再决定。')
         print('音色复刻、自编伴奏或撤层丢鼓，读 references/rebuild.md，DJ plan .agents/skills/edm-dj-producer/references/rebuild.json。按主法选 --require repatch touch depth score restrike，分开试。')
+        print('铺垫到高潮、抽帧感或人声推拉，读 references/groove.md，DJ plan .agents/skills/edm-dj-producer/references/groove.json。按需选 motif、offbeat、ride。先保护整句，固定伴奏再试推拉。')
         print('第二遍换主唱、同句换回答或首尾呼应，读 references/returns.md，DJ plan .agents/skills/edm-dj-producer/references/returns.json。先比两轮的同一位置，recast 和 bookend 各留独立对听。')
         print('听评先对齐实交版和原声。没查到就直说，听不清就标待核。已撤回的点不据此返工。')
         print('说唱、讲话、唱歌都留整句。换鼓与换人声分别定时，保留气口、弱起、收字和拖音，淡出不能吞字。断句标 cut_sentence，DJ phrase 文件.json 核剪口。')
@@ -331,7 +347,7 @@ def main():
         print('先拆必留动机，听前曲后续和后曲前奏。DJ context 任务目录 cuts.json 新目录。再试不同编排，完整听桥两端。')
         print('整曲必走 gate 目录 prep → design → trials → listen → review → audit → render -- 命令 → qa → close，见 references/gates.md')
         print('每次发音频随文列本版时间、歌名和修改听点。整曲 close 后用 DJ tracklist 目录 起草，局部试听用片内时间。')
-        print('需同步歌词时读 references/lyrics.md。DJ lyrics 目录 逐句.json 新副本.mp3 另存双语版，拖动进度复查。')
+        print('需同步歌词时读 references/lyrics.md。DJ lyrics 目录 逐句.json 新副本.mp3 另存双语版，拖动进度复查。单文件播放器另测断网、切歌与清屏。')
     elif args.cmd == 'plan':
         try:
             plan(json.loads(args.card.read_text()))

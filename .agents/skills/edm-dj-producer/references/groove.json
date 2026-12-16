@@ -1,0 +1,17 @@
+{
+  "duration":15.46875,
+  "rests":[],
+  "exercise":{"roots":[45,41,45,41,48,43,45,41],"motif":[72,76,69,67]},
+  "clips":[
+    {"id":"A","role":"lead","range":[0,15.46875],"bpm":128,"key":"Am","hook":"两小节亮声预告，四小节主唱，两小节亮声接手","energy":4,"assets":["complete vocal","original synth","programmed drums"]}
+  ],
+  "seams":[],
+  "moments":[
+    {"id":"A","at":0,"tags":["vocal_only"],"main":"score","why":"先写能独立走完的底，听歌手换气时还缺什么。"},
+    {"id":"A","at":0.234375,"tags":["late_motif"],"main":"motif","why":"下一段的四音到高潮才出现。试着让它先回答一次，再让歌手站到前面。"},
+    {"id":"A","at":3.75,"tags":["vocal_push"],"main":"ride","why":"先保调对到 128，再只把中间重音提前 35 毫秒。首个重音和回位处不动。",
+     "retime":{"source_bpm":120,"target_bpm":128,"source":[10,10.5,13.5,16.5,17.9],"accent":3.75,"push_ms":35}},
+    {"id":"A","at":11.25,"tags":["choppy_synth"],"main":"offbeat","why":"鼓在正拍，亮声在后半拍，用放键留出下一击。",
+     "groove":{"bpm":128,"preview":0,"under":3.75,"drop":11.25,"offset":0.5,"length":0.27,"release_ms":30,"hits":8}}
+  ]
+}

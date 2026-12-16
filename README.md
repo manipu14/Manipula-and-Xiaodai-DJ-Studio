@@ -16,6 +16,7 @@ python3 -B "$dj" plan "$skill/references/trio.json"
 python3 -B "$dj" plan "$skill/references/exchanges.json"
 python3 -B "$dj" plan "$skill/references/returns.json"
 python3 -B "$dj" plan "$skill/references/rebuild.json"
+python3 -B "$dj" plan "$skill/references/groove.json"
 python3 -B "$skill/scripts/test_dj.py"
 ```
 
@@ -24,6 +25,10 @@ Edit a local copy of the [cue sheet](.agents/skills/edm-dj-producer/references/e
 ### Vocal and backing changes
 
 Use the [listening guide](.agents/skills/edm-dj-producer/references/exchanges.md) and [practice arrangement](.agents/skills/edm-dj-producer/references/exchanges.json) to mark complete vocal phrases, the first sign of the new backing, the bass handoff and the landing separately. The planner reports gaps and overlaps. Try the new accompaniment under the outgoing singer, or bring the incoming singer into the old build. For call and response, establish the gap first, trade full lines, then listen again with the last reply muted.
+
+For overlapping voices, mark moving lyrics and sustained vowels inside whole phrases using `exchange.articulation`. The example at 28 and 32 seconds shows a reply that carries the next entrance. The planner flags simultaneous words and linked replies for listening. Compare the return against a single answer and keep the breaths intact.
+
+If the next singer seems closer, print aligned mix, lead vocal and backing WAVs with their original fader levels. Run `python3 -B "$dj" balance mix.wav voice.wav bed.wav --starts 0 8 16 --length 4` to compare equal windows. Listen to the original sequence before adjusting any gain. The report has no loudness target.
 
 For a new session, request `--require split weave` on the music command when testing both. Keep different audio pairs for the two decisions. An annotated seam using one of these techniques needs a listening trial and the corresponding comparison at audit. These checks preserve the 1.4 session format.
 
@@ -44,6 +49,18 @@ python3 -B "$dj" compare --blind .dj-private/attack "$study/plain.wav" "$study/p
 ```
 
 The exercise writes ten aligned WAV files from notes alone. Compare the attack, playing dynamics, room and reply one at a time. Repeat the chosen experiment on real material for the project audit. The optional `landing` calculation proposes whole bars for an intact pickup at a constant tempo. Confirm the result against the actual voices.
+
+## Preview the hook, shape the offbeat and time a vocal
+
+Read the [Clarity listening notes and arrangement guide](.agents/skills/edm-dj-producer/references/groove.md). Generate an original eight-bar study in a new folder.
+
+```sh
+python3 -B "$dj" groove "$skill/references/groove.json" .dj-private/groove-01
+```
+
+Compare `hidden` with `hint` for early exposure to the hook, `hint` with `gaps` for shorter notes between kicks, and `gaps` with `push` for one displaced keyboard accent over the same beat. Solo `bed` and `bright` to check the rests. The exercise uses synthesized notes throughout. Test the actual voice separately, including its breath, consonants and final release.
+
+On a production card, `groove` calculates the dry gap before the next beat and `retime` maps five source landmarks to a constant target tempo. Mark the chosen method with `main` and its matching tag. Each of `motif`, `offbeat` and `ride` needs its own comparison from the actual project when selected.
 
 ## Arrange and review a full mix
 
@@ -104,6 +121,8 @@ python3 -B "$dj" lyrics "$task" "$lines" "$new_mp3"
 python3 -B "$dj" lyrics "$task" "$lines" "$new_mp3" --check
 ```
 
+For a single-file offline player, test a renamed copy in an empty folder with the network off. Compare embedded audio and lyrics with the originals, then check seeking, silent gaps, song changes and replay on the intended device.
+
 ## Run a standalone listening test
 
 Supply three aligned PCM WAV files of identical length, sample rate and channel count. Print the same MIDI phrase with two sounds, without the backing track. Trim the full test to the intended transition window.
@@ -128,6 +147,8 @@ Use idea for proposals, tested for trials, revise for requested changes and acce
 For a full mix explicitly approved by the listener, add `--release .dj-private/Session` to the `log` command with status `accepted`. This checks the closed session and records the release path and hash locally. The next `start` checks recent approved files. Keep later edits in separate sessions.
 
 ## Changelog
+
+2026-12-16 · v1.8 adds optional phrase markings for linked vocal replies, a read-only vocal balance check and offline lyrics verification steps. Existing v1.4 session files remain compatible.
 
 2026-12-16 · v1.7 adds five synth and arrangement strategies, a two-bar stem generator, a vocal pickup calculator and separate comparison checks for the techniques in use. Existing v1.4 session files remain compatible.
 

@@ -9,6 +9,7 @@ import wave
 from struct import iter_unpack
 import rebuild
 import exchanges
+import groove
 from gates import duration_bounds
 
 script = Path(__file__).resolve().with_name('dj.py')
@@ -91,7 +92,7 @@ with tempfile.TemporaryDirectory() as tmp:
     sheet = example.parent/'exchanges.json'
     demo = run('plan',sheet)
     assert [r.split()[1] for r in demo.splitlines() if r.startswith('首试 ')] == [
-        'underlay','lead_in','weave','handoff']
+        'underlay','weave','lead_in','weave','handoff']
     assert all(v in demo for v in ('+7.85s','-8.00s','共唱 88–88.4s','低频留空','换底顺序待核'))
     base = json.loads(sheet.read_text())
     seam = base['seams'][0]
@@ -118,6 +119,27 @@ with tempfile.TemporaryDirectory() as tmp:
     result = try_cue(dict(cue,lines=nested,low=[9,7]))
     assert result.count('共唱')==2 and '低频重叠' in result and '10–11s 句间空位' in result
     print('PASS split handoffs, full phrases, turn-taking, overlap and timing guards')
+    dual = base['moments'][0]['exchange']
+    marks = dual['articulation']
+    assert 'A1 持音 → B2 起词 28s' in demo and 'B2 持音 → A3 起词 32s' in demo
+    assert '双向接唱候选' in demo and '首试 weave ' in try_cue(dual)
+    assert '首试 sentence ' in try_cue(dual,['cut_sentence'])
+    assert '尚未标出' in try_cue(dict(dual,articulation=marks[:3]))
+    boundary = [marks[0],[1,'hold',27.4,28],marks[2]]
+    assert '未见持音' in try_cue(dict(dual,articulation=boundary))
+    conflict = [[1,'words',24.2,28.2],[1,'hold',28.2,29]] + marks[2:]
+    result = try_cue(dict(dual,articulation=conflict))
+    assert '同唱新词 28–28.2s' in result and '双向接唱候选' not in result
+    split = dict(dual,lines=dual['lines']+[['B',34,38],['A',37,40]],
+                 articulation=marks[:3]+[[4,'hold',36,38],[5,'words',37,39]])
+    assert '尚未标出' in try_cue(split)
+    same = dict(dual,lines=[['A',24,29.2],['A',27.8,33.2],['B',31.8,35.6]])
+    assert 'A1 持音 → A2' not in try_cue(same)
+    for invalid in ([],None,[[1,'words',26]],[[True,'words',26,27]],[[0,'hold',25,26]],
+                    [[4,'hold',25,26]],[[1,'tail',25,26]],[[1,'hold',23,27]],
+                    [[1,'hold',27,30]],[[1,'hold',25,float('nan')]],marks+[[1,'hold',27,28]]):
+        try_cue(dict(dual,articulation=invalid),ok=False)
+    print('PASS sustained vowel entries, linked replies and lyric collisions')
     assert 'returns.json' in intro and 'recast bookend' in intro
     sheet = example.parent/'returns.json'
     demo = run('plan',sheet)
@@ -158,8 +180,48 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'rebuild.json' in intro
     practice = example.parent/'rebuild.json'
     demo = run('plan',practice)
-    assert [r.split()[1] for r in demo.splitlines() if r.startswith('首试 ')] == list(rebuild.tests)
+    assert [r.split()[1] for r in demo.splitlines() if r.startswith('首试 ')] == list(rebuild.sound_tests)
     assert '2 小节' in demo and '17.2500s' in demo and '18.7500s' in demo
+    study = example.parent/'groove.json'
+    phrase = json.loads(study.read_text())
+    detail = run('plan', study)
+    assert '77.8 ms' in detail and '6.5275' in detail and '6.5625' in detail
+    for row in phrase['moments']:
+        assert exchanges.trial(row) == row['main'] and '首试 '+row['main']+' ' in detail
+    d = phrase['duration']
+    timing = phrase['moments'][2]['retime']
+    synth = phrase['moments'][3]['groove']
+    assert groove.pattern(synth,d)['hits'][0][1] == 11.484375
+    back = groove.retime(dict(timing,push_ms=-35), d)
+    assert [round(t,6) for t in back['moved']] == [3.28125,3.75,6.5975,9.375,10.6875]
+    assert back['speeds'][1] < back['base'] < back['speeds'][2]
+    for fn, params, cases in [
+        (groove.pattern,synth,[dict(bpm=True),dict(preview=4),dict(length=.5),dict(release_ms=110),
+                              dict(hits=10),dict(hits=1.5),dict(offset=float('nan')),dict(x=0)]),
+        (groove.retime,timing,[dict(target_bpm=0),dict(source_bpm=True),dict(accent=0),dict(accent=11),
+                              dict(push_ms=-3000),dict(push_ms=3000),dict(source=[1,2,3,3,4]),
+                              dict(source=[1,2]),dict(source=None),dict(push_ms=float('inf'))])]:
+        for case in cases:
+            try:
+                fn(dict(params,**case),d)
+            except ValueError:
+                continue
+            raise AssertionError(case)
+    bad = dict(phrase, moments=[dict(phrase['moments'][2],tags=['choppy_synth'])])
+    (folder/'invalid.json').write_text(json.dumps(bad))
+    run('plan','invalid.json',ok=False)
+    run('groove',study,'beatstudy')
+    run('groove',study,'beatstudy',ok=False)
+    def part(name,x,y):
+        with wave.open(str(folder/'beatstudy'/(name+'.wav')),'rb') as w:
+            sr=w.getframerate()
+            assert w.getnframes()==round(sr*d) and w.getnchannels()==1
+            w.setpos(round(x*sr))
+            return w.readframes(round(y*sr)-round(x*sr))
+    for a,b,x,y in [('hidden','hint',0,11.25),('hint','gaps',11.25,d),('gaps','push',3.75,9.375)]:
+        assert part(a,0,x)==part(b,0,x) and part(a,x,y)!=part(b,x,y) and part(a,y,d)==part(b,y,d)
+    assert not any(part('bright',11.65,11.715)) and any(part('bed',11.65,11.715))
+    print('PASS motif, offbeat and voice timing plans, controlled mixes and dry rests')
     base = json.loads(practice.read_text())
     seam = base['seams'][0]
     assert exchanges.trial(seam) == 'score' and exchanges.trial(dict(seam,main='plain')) is None
@@ -209,6 +271,20 @@ with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i',
                         f'sine=f={freq}:d={1 if i == 3 else 2}',f'{i}.wav'],cwd=folder,check=True)
     run('make','mix','0.wav','1.wav','2.wav')
+    subprocess.run(['ffmpeg','-v','error','-i','1.wav','-af',
+                    "volume='if(lt(t,1),0.5,1)':eval=frame",'voice.wav'],cwd=folder,check=True)
+    subprocess.run(['ffmpeg','-v','error','-i','1.wav','-af','volume=0','silent.wav'],
+                   cwd=folder,check=True)
+    windows = ['--starts','0','1.05','--length','0.9']
+    check = run('balance','0.wav','voice.wav','2.wav',*windows)
+    assert abs(float(check.split('人声相对伴奏变化 ')[-1].split()[0])-6.02)<.2, check
+    assert check.count('全混变化 +0.00 LU') == 2
+    for voice, error in [('3.wav','同采样率'),('0.wav','不同'),('silent.wav','Silent')]:
+        run('balance','0.wav',voice,'2.wav',*windows,ok=False,error=error)
+    for starts, length in [(['0'],'1'), (['0','1.1'],'1'), (['1','0'],'1'), (['0','nan'],'1'),
+                           (['0','1'],'inf'), (['0','1'],'0'), (['0','0.000001'],'1')]:
+        run('balance','0.wav','1.wav','2.wav','--starts',*starts,'--length',length,ok=False,error='比较窗')
+    print('PASS relative vocal balance, identical mix control, window and silence checks')
     run('compare','pair','0.wav','1.wav')
     run('compare','pair','0.wav','1.wav',ok=False)
     run('compare','bad','0.wav','3.wav',ok=False)
@@ -284,6 +360,7 @@ with tempfile.TemporaryDirectory() as tmp:
         dict(id='B',at=1.8,tags=['opening_return'],why='return',main='bookend',
              returns=dict(kind='opening',first=[.15],again=[1.8])),
         dict(id='A',at=.5,tags=['tone_mismatch'],why='hammer',main='repatch'),
+        dict(id='A',at=.65,tags=['vocal_push'],why='one accent',main='ride'),
     ]
     card['clips'][0]['title']='Song A × Song B'
     card['clips'][1]['hook']='Song C'
@@ -381,6 +458,9 @@ with tempfile.TemporaryDirectory() as tmp:
     save('music',dict(data,required=['weave']))
     gate('audit',ok=False,error='缺合成或编曲的独立对听 repatch')
     data['tests']['repatch']=dict(before='0.wav',after='5.wav',heard='shorter attack')
+    save('music',dict(data,required=['weave']))
+    gate('audit',ok=False,error='缺合成或编曲的独立对听 ride')
+    data['tests']['ride']=dict(before='4.wav',after='5.wav',heard='accent returns over steady backing')
     save('music',dict(data,required=['weave']))
     gate('audit',ok=False,error='缺同底换唱或首尾呼应的听音对照 bookend, recast')
     data['tests']['recast']=dict(before='1.wav',after='4.wav',heard='move first reply')

@@ -26,6 +26,42 @@ def timing(pairs):
     print('近似恒定查整层偏移，逐渐走远查速度，突然跳变查缺拍或重复拍。须听原鼓、撤层版和无节拍器版。')
 
 
+def balance(args, shape, meter):
+    """Compare equally long excerpts from three aligned, gain-preserving prints."""
+    paths = args.audio
+    if any(p.suffix.lower() != '.wav' for p in paths) or len({p.resolve() for p in paths}) != 3:
+        raise ValueError('依次提供三个不同的 WAV 文件（全混、主唱、伴奏）')
+    mix_shape, voice_shape, bed_shape = map(shape, paths)
+    rate = int(mix_shape['sample_rate'])
+    if not (mix_shape == voice_shape == bed_shape and rate > 0
+            and mix_shape['time_base'] == f'1/{rate}'):
+        raise ValueError('三轨须同采样率、声道数和长度，按同一零点导出 PCM WAV')
+    frames = int(mix_shape['duration_ts'])
+    if not (finite(args.length) and 0 < args.length <= frames / rate):
+        raise ValueError('比较窗长度超出范围')
+    size = round(args.length * rate)
+    if not size or len(args.starts) < 2:
+        raise ValueError('至少给出两个起点和非空的比较窗')
+    starts = []
+    for t in args.starts:
+        if not (finite(t) and 0 <= t <= frames / rate):
+            raise ValueError('比较窗起点超出范围')
+        first = round(t * rate)
+        if first + size > frames or (starts and first <= starts[-1]):
+            raise ValueError('比较窗须按起点递增且不能超过音频结尾')
+        starts.append(first)
+    rows = []
+    for first in starts:
+        mix, voice, bed = (meter(path, (first, first + size))[0] for path in paths)
+        rows.append((first / rate, mix, voice, bed, voice - bed))
+    print('各窗按首窗比较。先核同起点、保留混音推子、没有各自归一化，选择唱词密度相近的乐句。')
+    for t, mix, voice, bed, gap in rows:
+        print(f'{t:g}s  全混 {mix:.2f}  主唱 {voice:.2f}  伴奏 {bed:.2f} LUFS'
+              f'  主唱减伴奏 {gap:+.2f} LU  全混变化 {mix-rows[0][1]:+.2f} LU'
+              f'  人声相对伴奏变化 {gap-rows[0][4]:+.2f} LU')
+    print('只提示复听位置。回到原速听换人和回唱，保留有意的强弱，不按差值自动调推子。')
+
+
 def requested(scope, extra):
     keys = list(dict.fromkeys(scope.get('musicChecks',[]) + extra))
     if not set(keys) <= set(checks):
