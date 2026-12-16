@@ -55,9 +55,11 @@ def plan(card):
         end = max(end, b)
     ratio = rest / card['duration']
     print(f'休息 {rest:g}s / {ratio:.1%}', '超过25%，复核新长混剪' if ratio > .25 else '')
-    import returns, rebuild
+    import returns, rebuild, answers
     for key, method in returns.selected(card).items():
         print('实交复听', key, method, '核对首现与再现的时间、曲名和听感。撤掉则写明原因。')
+    for key, label in answers.selected(card).items():
+        print('实交复听', key, label, '逐处核歌曲、时间和人声，问答另听节拍。撤掉则写明原因。')
     previous = None
     history_rows = current_feedback(records())
     moments = [dict(m, **{'from':m['id'], 'to':m['id']}) for m in card.get('moments',[])]
@@ -245,6 +247,11 @@ def main():
     b.add_argument('audio', type=Path, nargs=3, metavar='WAV', help='按全混、主唱、伴奏的顺序给出三条对齐轨')
     b.add_argument('--starts', type=float, nargs='+', required=True, help='按顺序给出至少两个起秒')
     b.add_argument('--length', type=float, required=True, help='每个比较窗的秒数')
+    a = sub.add_parser('answers', help='分开核短人声回应与节拍，逐声逐拍只读测量')
+    a.add_argument('card', type=Path)
+    a.add_argument('audio', nargs=3, type=Path, metavar='AUDIO', help='依次为全混 MP3/WAV、目标人声 WAV、伴奏 WAV')
+    a.add_argument('--before', nargs=3, type=Path, metavar=('MIX','VOICE','BED'), help='同时间线的前版三轨')
+    a.add_argument('--json', action='store_true')
     v = sub.add_parser('verify', help='完整解码母带和试听件，核时间线帧数和交付副本')
     v.add_argument('master',type=Path)
     v.add_argument('heard',type=Path)
@@ -280,7 +287,7 @@ def main():
     gate.add_argument('stage',choices=gates.stages)
     gate.add_argument('command',nargs=argparse.REMAINDER)
     args = parser.parse_args()
-    if args.cmd in ('groove','sketch','music','match','timing','balance','verify','tracklist','lyrics','phrase'):
+    if args.cmd in ('groove','sketch','music','match','timing','balance','answers','verify','tracklist','lyrics','phrase'):
         try:
             if args.cmd=='groove':
                 import groove
@@ -301,6 +308,9 @@ def main():
                 return delivery.tracklist(args.folder)
             if args.cmd=='timing':
                 return music.timing(json.loads(args.pairs.read_text()))
+            if args.cmd=='answers':
+                import answers
+                return answers.run(args, shape)
             if args.cmd=='balance':
                 return music.balance(args, shape, meter)
             if args.cmd=='verify':
@@ -320,7 +330,8 @@ def main():
             parser.error('BLOCK '+args.stage+' '+str(exc))
     if args.cmd == 'start':
         rows = records()
-        print('DJ Studio v1.9 |',len(rules),'strategies |',len(rows),'notes')
+        print('DJ Studio v1.10.1 |',len(rules),'strategies |',len(rows),'notes')
+        print('默认风格 · 硬核的框架，温柔的内核。先找最动人的一句或旋律，再安排留白、光影和爆发。见 references/music.md「力量和留白」。')
         if Path('EDM混剪偏好.md').exists():
             print('先读 EDM混剪偏好.md')
         if rows:
@@ -334,6 +345,7 @@ def main():
         print('读 references/music.md，DJ music 目录 [--refs 样板索引.json] [--require split weave recast bookend bridge mute outside]。')
         print('遇到换底、接唱、同曲和声或编织，先读 references/exchanges.md，DJ plan .agents/skills/edm-dj-producer/references/exchanges.json。分别标完整人声、换底、低频和落点。分开试 split 与 weave，先听干净版。')
         print('想多交织又怕抢词，按 exchange.articulation 标新词和持音，试双向接唱。换人忽远忽近，用 DJ balance 分测全混、主唱和伴奏，听原速再决定。')
+        print('尾音想换表情，先找同句另一次原唱 retake。短回应被盖，试 trade，把主奏让出、鼓低音和人声分开核。见 references/answers.md、answers.json 和 DJ answers。')
         print('音色复刻、自编伴奏或撤层丢鼓，读 references/rebuild.md，DJ plan .agents/skills/edm-dj-producer/references/rebuild.json。按主法选 --require repatch touch depth score restrike，分开试。')
         print('铺垫到高潮、抽帧感或人声推拉，读 references/groove.md，DJ plan .agents/skills/edm-dj-producer/references/groove.json。按需选 motif、offbeat、ride。先保护整句，固定伴奏再试推拉。')
         print('第二遍换主唱、同句换回答或首尾呼应，读 references/returns.md，DJ plan .agents/skills/edm-dj-producer/references/returns.json。先比两轮的同一位置，recast 和 bookend 各留独立对听。')

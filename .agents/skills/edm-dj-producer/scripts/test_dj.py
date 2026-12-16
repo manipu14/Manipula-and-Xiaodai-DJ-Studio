@@ -44,6 +44,7 @@ with tempfile.TemporaryDirectory() as tmp:
     run('log', 'demo', 'morph', 'tested', 'check pickup')
     intro = run('start')
     assert '没查到就直说' in intro and '说唱、讲话、唱歌都留整句' in intro
+    assert '硬核的框架，温柔的内核' in intro and '力量和留白' in intro
     assert 'check pickup' in intro and 'references/remix.md' in intro
     assert (example.parent/'remix.md').is_file()
     assert 'check pickup' in run('plan', example)
@@ -285,6 +286,50 @@ with tempfile.TemporaryDirectory() as tmp:
                            (['0','1'],'inf'), (['0','1'],'0'), (['0','0.000001'],'1')]:
         run('balance','0.wav','1.wav','2.wav','--starts',*starts,'--length',length,ok=False,error='比较窗')
     print('PASS relative vocal balance, identical mix control, window and silence checks')
+    assert 'DJ answers' in intro and 'retake' in intro
+    replies = example.parent/'answers.json'
+    prompt = run('plan',replies)
+    assert '首试 retake ' in prompt and prompt.count('首试 trade ') == 2
+    assert '实交复听 moment3 人声与主奏问答' in prompt
+    assert '3 声，4 拍' in prompt and '2 声，4 拍' in prompt
+    for row in json.loads(replies.read_text())['moments']:
+        assert exchanges.trial(row) == row['main']
+    answer = dict(role='reply',span=[.1,1.9],notes=[[.15,.45],[1.2,1.6]],beats=[0,.5,1,1.5,2])
+    case = dict(id='A',at=.1,tags=['buried_answer'],main='trade',why='voice',answer=answer)
+    def reply_card(row):
+        temp=json.loads(replies.read_text())
+        temp.update(duration=2,moments=[row])
+        temp['clips'][0]['range']=[0,2]
+        (folder/'reply.json').write_text(json.dumps(temp))
+    for invalid in [None,dict(answer,span=[.1,2.1]),dict(answer,notes=[[.4,.6],[.5,.9]]),
+                    dict(answer,notes=[]),dict(answer,beats=[0,True,1]),dict(answer,beats=[0,.5,.5]),
+                    dict(answer,role=''),dict(answer,notes=[[.1,float('nan')]])]:
+        reply_card(dict(case,answer=invalid))
+        run('plan','reply.json',ok=False,error='answer')
+    reply_card(dict(case,tags=['flat_tail']))
+    run('plan','reply.json',ok=False,error='buried_answer')
+    reply_card(dict(case,main='retake'))
+    run('plan','reply.json',ok=False,error='flat_tail')
+    reply_card(case)
+    def readings(lead, *extra):
+        return json.loads(run('answers','reply.json','0.wav',lead,'2.wav','--json',*extra))
+    result = readings('1.wav','--before','0.wav','voice.wav','2.wav')
+    assert result['same_pcm'] == dict(mix=True,voice=False,bed=True)
+    delta=result['groups'][0]['change']
+    assert delta['voice']['notes'] == [6.02,0.] and delta['mix']['beats']==[0.]*4
+    assert delta['bed']['group']==0. and delta['voice']['mono']==delta['voice']['group']
+    muted=readings('silent.wav','--before','0.wav','1.wav','2.wav')['groups'][0]
+    assert muted['now']['voice']['group'] is None and muted['change']['voice']['notes']==[None,None]
+    subprocess.run(['ffmpeg','-v','error','-i','1.wav','-af','pan=stereo|c0=c0|c1=-1*c0',
+                    'opposite.wav'],cwd=folder,check=True)
+    opposite = readings('opposite.wav')['groups'][0]['now']['voice']
+    assert opposite['group'] is not None and opposite['mono'] is None
+    run('answers','reply.json','0.wav','1.wav','3.wav',ok=False,error='对齐轨')
+    run('answers','reply.json','0.wav','1.wav','1.wav',ok=False,error='三条不同')
+    run('answers','reply.json','0.wav','1.wav','2.wav','--before','0.wav','opposite.wav','2.wav',
+        ok=False,error='声道数')
+    run('answers',example,'0.wav','1.wav','2.wav',ok=False,error='未标 answer')
+    print('PASS retake and trade planning, per-note vs beat levels, silence, mono cancellation and aligned stems')
     run('compare','pair','0.wav','1.wav')
     run('compare','pair','0.wav','1.wav',ok=False)
     run('compare','bad','0.wav','3.wav',ok=False)
@@ -361,6 +406,8 @@ with tempfile.TemporaryDirectory() as tmp:
              returns=dict(kind='opening',first=[.15],again=[1.8])),
         dict(id='A',at=.5,tags=['tone_mismatch'],why='hammer',main='repatch'),
         dict(id='A',at=.65,tags=['vocal_push'],why='one accent',main='ride'),
+        dict(id='A',at=.7,tags=['flat_tail'],why='different ending',main='retake'),
+        case,
     ]
     card['clips'][0]['title']='Song A × Song B'
     card['clips'][1]['hook']='Song C'
@@ -415,7 +462,8 @@ with tempfile.TemporaryDirectory() as tmp:
     save('audit',{'00:10':audit,'00:11':dict(audit,before='2.wav',after='4.wav')})
     gate('audit',ok=False)
     save('refs',dict(A='0.wav'))
-    run('music','.', '--refs','refs.json','--require','split','weave','recast','bookend','bridge','outside')
+    prompt = run('music','.', '--refs','refs.json','--require','split','weave','recast','bookend','bridge','outside')
+    assert all(word in prompt for word in ('力量和留白', 'hook', 'arc', 'layers', 'pulse', '等响'))
     run('music','.',ok=False)
     data=json.loads((folder/'music.json').read_text())
     assert data['sections']['A']['reference']=='0.wav'
@@ -459,8 +507,14 @@ with tempfile.TemporaryDirectory() as tmp:
     gate('audit',ok=False,error='缺合成或编曲的独立对听 repatch')
     data['tests']['repatch']=dict(before='0.wav',after='5.wav',heard='shorter attack')
     save('music',dict(data,required=['weave']))
+    gate('audit',ok=False,error='缺合成或编曲的独立对听 retake')
+    data['tests']['retake']=dict(before='1.wav',after='5.wav',heard='full alternative take')
+    save('music',dict(data,required=['weave']))
     gate('audit',ok=False,error='缺合成或编曲的独立对听 ride')
     data['tests']['ride']=dict(before='4.wav',after='5.wav',heard='accent returns over steady backing')
+    save('music',dict(data,required=['weave']))
+    gate('audit',ok=False,error='缺合成或编曲的独立对听 trade')
+    data['tests']['trade']=dict(before='2.wav',after='5.wav',heard='backing continues under the reply')
     save('music',dict(data,required=['weave']))
     gate('audit',ok=False,error='缺同底换唱或首尾呼应的听音对照 bookend, recast')
     data['tests']['recast']=dict(before='1.wav',after='4.wav',heard='move first reply')
@@ -525,6 +579,15 @@ with tempfile.TemporaryDirectory() as tmp:
         gate('qa',ok=False,error=msg)
     qa['music']['returns']=dict(moment1=final,moment2=dict(omitted='kept original ending'))
     save('qa',qa)
+    gate('qa',ok=False,error='逐处复听所选唱句和回应')
+    reply = dict(at=.16,title='Song A × Song B',heard='both notes intact',pulse='bass stays')
+    for bad,msg in [(dict(reply,at=2),'唱句起点越界'),(dict(reply,pulse='待听'),'实证 pulse'),
+                    (dict(reply,omitted='drop double'),'撤回唱句')]:
+        qa['music']['answers']=dict(moment5=dict(omitted='keep original take'),moment6=bad)
+        save('qa',qa)
+        gate('qa',ok=False,error=msg)
+    qa['music']['answers']=dict(moment5=dict(omitted='keep original take'),moment6=reply)
+    save('qa',qa)
     gate('qa',ok=False,error='复听实交人声')
     for span in [[.3,1.2],[.3,2.01]]:
         qa['music']['voices']=dict(v1=dict(span=span,heard='short'))
@@ -563,6 +626,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert json.loads((folder/'.dj-private/history.jsonl').read_text().splitlines()[-1])['release']['sha256']==out['sha256']
     sheet = run('tracklist',folder)
     assert '00:01 A × C · 同底换唱' in sheet and '开场呼应' not in sheet
+    assert '00:00 Song A × Song B 人声与主奏问答' in sheet and '同句另选唱法' not in sheet
     assert '00:00 Song A × Song B' in sheet and '00:01 Song C' in sheet
     assert '00:01 Song C new answer' in sheet and '00:11' not in sheet
     assert run('tracklist','.')==sheet

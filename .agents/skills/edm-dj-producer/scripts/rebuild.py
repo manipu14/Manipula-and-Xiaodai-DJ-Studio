@@ -10,7 +10,8 @@ def finite(x):
 # Kept independent of the global rules so older plan cards need no new fields.
 sound_tests = ('repatch', 'touch', 'depth', 'score', 'restrike')
 groove_tests = ('motif', 'offbeat', 'ride')
-tests = sound_tests + groove_tests
+answer_tests = ('retake', 'trade')
+tests = sound_tests + groove_tests + answer_tests
 
 
 def landing(cue, duration):
@@ -44,6 +45,9 @@ def plan(row, duration, rules):
     notes = []
     if main in tests:
         notes.append('独立对听 '+main+'，在 music.tests 保留实作两版与听感。')
+    if main == 'trade' or 'answer' in row:
+        import answers
+        notes.append(answers.describe(row.get('answer'), duration))
     if 'landing' in row:
         r = landing(row['landing'], duration)
         notes.append(f"原弱起 {r['original']:.4f}s。若不叠唱，试加 {r['bars']} 小节"

@@ -4,13 +4,15 @@
 
 锁定修改范围前复核本人指出的听点，分别记清已复现、没查到或暂时无法判断的依据。只把已核实要改的点和明确的偏好列入返工。已撤回的听点单独记更正。若旧范围已锁定，保留旧证据，按有效范围新建修订。不能为凑修前修后差异去改原音。
 
-**DJ Studio v1.9 沿用 v1.4 验收格式。** 定好 scope 后运行 `DJ music D`，按[逐段回听](music.md)在 audit 前完成 music.json。开头、段内、独唱、附加层和换歌都查。新目录首次通过 prep 时锁定流程版本。已有 v1.2 或 v1.3 的 prep.pass 可按原流程复查，保留原证据。新修订另建目录。
+**DJ Studio v1.10.1 沿用 v1.4 验收格式。** 定好 scope 后运行 `DJ music D`，按[逐段回听](music.md)核[力量和留白](music.md#力量和留白)，在 audit 前完成 music.json。开头、段内、独唱、附加层和换歌都查。新目录首次通过 prep 时锁定流程版本。已有 v1.2 或 v1.3 的 prep.pass 可按原流程复查，保留原证据。新修订另建目录。
 
 从工程根执行，DJ 指 python3 -B .agents/skills/edm-dj-producer/scripts/dj.py。D 为本机 .dj-private 下的新任务目录。每步只写当前 JSON，再运行 DJ gate D 阶段名。所有文件路径相对工程根或绝对。以下是字段说明。ID、时间标签和编号用字符串，秒数为数字。开工先确定 scope.json，包含 version、limit（含尾音秒数）、ids（全部主段 ID）、focus（本人点名和制作人判断有风险的接缝标签）。不因重排删掉旧问题。保留旧版。相同输入可复查，已过关的输入变更则另建修订目录，复用未改的证据重新过关，不复制 pass。只做局部对照可用普通 compare，转入全曲须走盲听。
 
 可选的 [exchange 标记与实际对照](exchanges.md)写入计划卡的 seams 或 moments。带标记并选 underlay、lead_in 的接缝在 sweep 对应实际 trial，audit 查 tests.split。选 weave、handoff、callback 时同理查 tests.weave。段内有标记和主法时同样查对应 tests，段内反馈另填 inside。试两种方法时对照音频分开。没有这类标记的旧卡按原有要求复核。持音接唱的 articulation 与换人时的 balance 报告仅供定位。保留接唱时，听完重叠中的每个词和回唱，拿单次回答版作对照。
 
 按[音色复刻与自编伴奏](rebuild.md)在 seams 或 moments 指定 `main` 为 `repatch`、`touch`、`depth`、`score` 或 `restrike`。按[铺垫、反拍与推拉](groove.md)可选 `motif`、`offbeat` 或 `ride`。各自标相应的症状标签。每种选定主法在 audit 要有同名 `music.json → tests` 对听，接缝在 design 也要有 sweep 的 trial。标出可能的症状只会推荐，实际选用后才要求证据。段内点名的问题仍进 inside。保留不同实际方案的等长对照和听感，禁止拿练习文件充数。可选 `landing` 只试算弱起与整小节余量，改动须重标各处并走原有核验。
+
+按[选唱法与主奏问答](answers.md)指定 `retake` 配 `flat_tail`、`trade` 配 `buried_answer` 时，同样核对接缝试接和独立的 `tests.retake`、`tests.trade`。选 `trade` 要填 `answer` 的角色、整组范围、逐声听窗和相邻拍边界。只标症状可先看建议。测量是可选的，不能替代对听。在 qa 的 `music.answers` 按原编号逐处记实交的 `at title heard`，问答另记 `pulse`。撤掉的只填 `omitted` 和原因。见[示例](answers.md#导出后找回每次出现的位置)。通过 close 后用 `DJ tracklist D` 核实保留的听点。
 
 按[两遍对照操作](returns.md)选择 `main` 为 `recast` 或 `bookend` 时，即使省略 `returns` 时间标记，接缝在 sweep 也要有对应试听，接缝和段内在 audit 都要有 `tests.recast` 或 `tests.bookend`。两种试验的文件对不能相同。仅作为备选、未选为主法也未指定试验的场合不加要求。
 

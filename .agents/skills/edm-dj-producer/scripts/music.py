@@ -85,6 +85,7 @@ def new(args):
     with path.open('x') as f:
         json.dump(data,f,ensure_ascii=False,indent=2)
     print(path,'逐段填实际听感。说唱、讲话、唱歌留整句，DJ phrase 检查剪口，见 references/music.md')
+    print('力量和留白 · hook 记动人的细节，arc 记哪里收放，layers 记谁让开、谁接手，pulse 记怎样跟拍和回来。连听爆发点前后句，等响比较。')
 
 
 def audit(data, cfg, file, dj, pair, modern=False):

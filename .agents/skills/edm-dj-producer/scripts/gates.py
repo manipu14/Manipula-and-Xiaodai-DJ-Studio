@@ -224,6 +224,8 @@ def check(args, dj):
         music.qa(qa['music'],card,seconds,modern,bool(cfg.get('source')))
         import returns
         returns.qa(qa['music'],card,seconds)
+        import answers
+        answers.qa(qa['music'],card,seconds)
         if phrases or 'voices' in score:
             voices.final(qa['music'],voice_lengths,seconds)
     for i in ids_by_seam:

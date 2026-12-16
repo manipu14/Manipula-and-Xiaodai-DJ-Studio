@@ -1,0 +1,15 @@
+{
+  "duration": 16,
+  "rests": [],
+  "clips": [
+    {"id":"A","role":"lead","range":[0,16],"bpm":120,"key":"Am","hook":"先让歌手唱完，再让主奏和短回应轮流站在前面","energy":4,"assets":["two complete takes","lead vocal","original synth","programmed drums"]}
+  ],
+  "seams": [],
+  "moments": [
+    {"id":"A","at":0,"tags":["flat_tail"],"main":"retake","why":"原选收平，另一次自然上扬。固定节奏和重读位置，比较整句。"},
+    {"id":"A","at":6,"tags":["buried_answer"],"main":"trade","why":"亮声提问后挡住了回应。试撤主奏，保持原来的鼓和低音。",
+     "answer":{"role":"主唱回答主奏","span":[6.08,7.92],"notes":[[6.15,6.39],[6.65,6.89],[7.14,7.65]],"beats":[6,6.5,7,7.5,8]}},
+    {"id":"A","at":14,"tags":["buried_answer"],"main":"trade","why":"末次回答连接下一句。检查尾音是否还在，合单听开头两个字。",
+     "answer":{"role":"最后一次回应，留出下句入气","span":[14.06,15.76],"notes":[[14.13,14.4],[14.64,15.54]],"beats":[14,14.5,15,15.5,16]}}
+  ]
+}

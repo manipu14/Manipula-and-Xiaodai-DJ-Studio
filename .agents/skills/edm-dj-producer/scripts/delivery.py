@@ -60,6 +60,11 @@ def tracklist(folder):
             rows.append((entry['again'],entry['title']+' · '+label))
     anchors = [(a['at'],a.get('title') or names[a['id']],a['phrase'])
                for a in qa['anchors'].values()]
+    import answers
+    for key, label in answers.selected(card).items():
+        reply = qa['music']['answers'][key]
+        if 'omitted' not in reply:
+            anchors.append((reply['at'], reply['title'], label))
     print(scope['version'],'· 随文歌单草稿，请对照实交音频核对曲名、弱起和两侧歌曲')
     for label,items in [('分段',rows),('本版回听',anchors)]:
         print(label)

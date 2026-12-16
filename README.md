@@ -2,6 +2,8 @@
 
 A production skill for single-track remixes, DJ edits and mashups. Prepare phrase cards, choose a transition, compare level-matched alternatives and revisit earlier listening notes. The agent instructions and listening interface are in Chinese.
 
+The default sound pairs hard-hitting drums and bass with an intimate vocal or melodic detail. Use space, changes in tone and shifts in distance to give the music room to breathe. [Listen through the peak](.agents/skills/edm-dj-producer/references/music.md#力量和留白) to hear what carries the emotion as the arrangement opens up.
+
 ## Quick start
 
 From the project root with Python 3.10+ and FFmpeg including ffprobe on PATH, run
@@ -17,6 +19,7 @@ python3 -B "$dj" plan "$skill/references/exchanges.json"
 python3 -B "$dj" plan "$skill/references/returns.json"
 python3 -B "$dj" plan "$skill/references/rebuild.json"
 python3 -B "$dj" plan "$skill/references/groove.json"
+python3 -B "$dj" plan "$skill/references/answers.json"
 python3 -B "$skill/scripts/test_dj.py"
 ```
 
@@ -29,6 +32,8 @@ Use the [listening guide](.agents/skills/edm-dj-producer/references/exchanges.md
 For overlapping voices, mark moving lyrics and sustained vowels inside whole phrases using `exchange.articulation`. The example at 28 and 32 seconds shows a reply that carries the next entrance. The planner flags simultaneous words and linked replies for listening. Compare the return against a single answer and keep the breaths intact.
 
 If the next singer seems closer, print aligned mix, lead vocal and backing WAVs with their original fader levels. Run `python3 -B "$dj" balance mix.wav voice.wav bed.wav --starts 0 8 16 --length 4` to compare equal windows. Listen to the original sequence before adjusting any gain. The report has no loudness target.
+
+For a different ending, compare complete takes of the same line with the backing held fixed (`retake`). When a short reply disappears under a synth, let the lead step aside and listen for both the beat and the singer (`trade`). The [reply guide](.agents/skills/edm-dj-producer/references/answers.md) and [example](.agents/skills/edm-dj-producer/references/answers.json) show how to mark each occurrence. Run `python3 -B "$dj" answers card.json mix.mp3 voice.wav bed.wav --before old.mp3 old-voice.wav old-bed.wav` on aligned tracks for per-note and per-beat measurements. Keep the decisions and their listening comparisons separate.
 
 For a new session, request `--require split weave` on the music command when testing both. Keep different audio pairs for the two decisions. An annotated seam using one of these techniques needs a listening trial and the corresponding comparison at audit. These checks preserve the 1.4 session format.
 
@@ -147,6 +152,12 @@ Use idea for proposals, tested for trials, revise for requested changes and acce
 For a full mix explicitly approved by the listener, add `--release .dj-private/Session` to the `log` command with status `accepted`. This checks the closed session and records the release path and hash locally. The next `start` checks recent approved files. Keep later edits in separate sessions.
 
 ## Changelog
+
+2026-12-17 · v1.10.1 brings the shared sound into startup and section reviews. It reuses the existing hook, arc, layers and pulse fields and keeps the v1.4 session format.
+
+2026-12-17 · v1.10 adds alternate vocal takes, short vocal and synth replies, and checks for beat support and masking. See the [arrangement exercise](.agents/skills/edm-dj-producer/references/answers.md).
+
+2026-12-16 · v1.9 adds synth motif previews, offbeat rests, vocal timing trials and an eight-bar exercise.
 
 2026-12-16 · v1.8 adds optional phrase markings for linked vocal replies, a read-only vocal balance check and offline lyrics verification steps. Existing v1.4 session files remain compatible.
 
