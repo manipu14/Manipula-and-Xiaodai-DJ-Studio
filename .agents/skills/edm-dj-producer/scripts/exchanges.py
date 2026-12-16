@@ -1,10 +1,10 @@
 """Suggest listening tests from hand-marked phrases. No beat or stem detection."""
-from music import finite
+from rebuild import finite, tests
 
 
 def trial(row):
     """Bind deliberate techniques on annotated cards to evidence, keeping legacy cards valid."""
-    if row.get('main') in ('recast','bookend'):
+    if row.get('main') in ('recast','bookend') + tests:
         return row['main']
     if 'exchange' in row:
         if row.get('main') in ('underlay','lead_in'):

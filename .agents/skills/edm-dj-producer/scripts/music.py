@@ -1,13 +1,10 @@
 """Musical checks within sections, independent of the transition list."""
 import json
-import math
 from pathlib import Path
 
-checks = ('split','weave','recast','bookend','bridge','mute','outside')
+from rebuild import finite, tests as build_tests
 
-
-def finite(value):
-    return type(value) in (int,float) and math.isfinite(value)
+checks = ('split','weave','recast','bookend','bridge','mute') + build_tests + ('outside',)
 
 
 def timing(pairs):

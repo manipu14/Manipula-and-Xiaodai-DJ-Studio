@@ -1,0 +1,30 @@
+{
+  "duration":48,
+  "rests":[],
+  "clips":[
+    {"id":"A","role":"lead","range":[0,18],"bpm":128,"key":"Am","hook":"短琴动机与第一句长尾","energy":3,"assets":["vocal","synth","programmed drums"]},
+    {"id":"B","role":"lead","range":[17.25,48],"bpm":128,"key":"Am","hook":"带弱起的回答和末段回归","energy":4,"assets":["vocal","synth","programmed drums"]}
+  ],
+  "seams":[
+    {"at":18.75,"from":"A","to":"B","tags":["vocal_only"],"main":"score",
+     "why":"试排原定重音 15 秒。尾音还在，完整弱起要早 1.5 秒，试听多写两小节。",
+     "reject":"压缩整句会吃掉吸气。另做叠唱版，单听两人首尾。",
+     "landing":{"bpm":128,"beats":4,"tail":16.5,"gap":0.25,"pickup":1.5,"accent":15}}
+  ],
+  "moments":[
+    {"id":"A","at":0,"tags":["tone_mismatch"],"main":"repatch","why":"同音区的短琴偏尖，先做音头与琴身。"},
+    {"id":"A","at":3.75,"tags":["flat_playing"],"main":"touch","why":"第二轮短音像复制，改重音和放键。"},
+    {"id":"A","at":7.5,"tags":["flat_depth"],"main":"depth","why":"滑音始终贴脸，另送短反射和远处的尾声。"},
+    {"id":"B","at":30,"tags":["dull_hit"],"main":"restrike","why":"撤掉上方旋律后，正拍听着只剩低频。"}
+  ],
+  "sketch":{
+    "bpm":128,
+    "body_ms":240,"edge_ms":36,"edge":0.63,"release_ms":50,
+    "roots":[45,41,48,43],
+    "chords":[[57,60,64],[57,60,65],[55,60,64],[55,59,62]],
+    "keys":[[0.5,0.42,0.92],[1.25,0.17,0.41],[1.5,0.31,1.0],
+            [2.5,0.34,0.70],[3.25,0.19,0.47],[3.5,0.31,0.85],
+            [4.5,0.38,0.63],[5.25,0.14,0.94],[5.5,0.26,0.48],[7.5,0.30,0.65]],
+    "answer":[[6,71,0.31,0.91],[6.5,74,0.25,0.73],[6.875,67,0.42,0.62]]
+  }
+}

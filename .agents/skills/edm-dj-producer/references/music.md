@@ -6,6 +6,8 @@
 
 涉及第二遍换主唱、换回答或结尾找回开场，读[第二遍换唱与首尾呼应](returns.md)。按两遍的相同乐句定位，实交重新找秒点。
 
+音色失真、弹法僵硬、空间太平、只留原唱重写或删层后正拍变弱，按[音色与编曲](rebuild.md)从 `repatch touch depth score restrike` 选所需项目，追加到同一次 `DJ music D --require` 或写入 `musicChecks`。写清对照固定了什么、变了什么、哪一拍或哪句听出变化。撤层对比要听到下一拍，并分别核对鼓、低音、人声和返送。
+
 在工程根运行。DJ 指 `python3 -B .agents/skills/edm-dj-producer/scripts/dj.py`。先填 scope.json。指定的试验可在开工前写入 scope 的 `"musicChecks":["split","weave","recast","bookend","bridge","mute","outside"]`。下列命令只在初建 music.json 时使用，按需选项。文件已存在时不会覆盖。尚未 audit 的任务可在原 music.json 的 required 和 tests 补项，保留已锁定的 scope。
 
 ```text

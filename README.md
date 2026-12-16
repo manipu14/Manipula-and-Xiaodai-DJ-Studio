@@ -15,6 +15,7 @@ python3 -B "$dj" plan "$skill/references/duo.json"
 python3 -B "$dj" plan "$skill/references/trio.json"
 python3 -B "$dj" plan "$skill/references/exchanges.json"
 python3 -B "$dj" plan "$skill/references/returns.json"
+python3 -B "$dj" plan "$skill/references/rebuild.json"
 python3 -B "$skill/scripts/test_dj.py"
 ```
 
@@ -31,6 +32,18 @@ For a new session, request `--require split weave` on the music command when tes
 Use the [listening guide](.agents/skills/edm-dj-producer/references/returns.md) and [practice card](.agents/skills/edm-dj-producer/references/returns.json) to line up two matching musical landmarks. Keep the backing steady, place the new singer’s stressed syllable and preserve the pickup. Try muting the first reply. For a closing callback, compare the original ending, the opening motif alone and the motif followed by its original singer. Let the final singer finish the line.
 
 Select `recast` or `bookend` as the main strategy where needed. To prepare both listening tests on a new session, use `--require recast bookend` on the music command. Keep a separate audio comparison for each technique. For each selected return, log the two actual times, song names and listening result in `qa.json` under `music.returns`, or explain why you removed it. The draft tracklist includes retained returns.
+
+## Rebuild a synth part or score a new backing
+
+Start with the [listening guide](.agents/skills/edm-dj-producer/references/rebuild.md) and the [two-bar exercise](.agents/skills/edm-dj-producer/references/rebuild.json). Run from the project root using the variables above. Choose new output folders for each take.
+
+```sh
+study=.dj-private/synth-study
+python3 -B "$dj" sketch "$skill/references/rebuild.json" "$study"
+python3 -B "$dj" compare --blind .dj-private/attack "$study/plain.wav" "$study/patch.wav"
+```
+
+The exercise writes ten aligned WAV files from notes alone. Compare the attack, playing dynamics, room and reply one at a time. Repeat the chosen experiment on real material for the project audit. The optional `landing` calculation proposes whole bars for an intact pickup at a constant tempo. Confirm the result against the actual voices.
 
 ## Arrange and review a full mix
 
@@ -115,6 +128,8 @@ Use idea for proposals, tested for trials, revise for requested changes and acce
 For a full mix explicitly approved by the listener, add `--release .dj-private/Session` to the `log` command with status `accepted`. This checks the closed session and records the release path and hash locally. The next `start` checks recent approved files. Keep later edits in separate sessions.
 
 ## Changelog
+
+2026-12-16 · v1.7 adds five synth and arrangement strategies, a two-bar stem generator, a vocal pickup calculator and separate comparison checks for the techniques in use. Existing v1.4 session files remain compatible.
 
 2026-12-16 · v1.6 adds second-pass vocal changes, alternate replies, staggered entrances and opening callbacks. The planner compares landmarks across passes. Review and delivery track what survived the edit.
 

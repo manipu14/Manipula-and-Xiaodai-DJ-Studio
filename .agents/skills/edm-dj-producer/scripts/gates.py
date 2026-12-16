@@ -107,7 +107,7 @@ def check(args, dj):
     fields(sweep,'problem test')
     ids_by_seam = [str(i+1) for i in range(len(card['seams']))]
     require(set(sweep['seams'])==set(ids_by_seam),'同类问题须逐缝排查，按计划顺序从 1 编号')
-    import exchanges
+    import exchanges, rebuild
     listening_tests = {exchanges.trial(s) for s in card['seams'] + card.get('moments',[])} - {None}
     assigned = set()
     for i,row in sweep['seams'].items():
@@ -115,6 +115,8 @@ def check(args, dj):
         test = exchanges.trial(card['seams'][int(i)-1])
         if test:
             label = '同底换唱或首尾呼应' if test in ('recast','bookend') else '分声部交接或编织'
+            if test in rebuild.tests:
+                label = '合成或编曲 '+test
             require(row['trial'],label+'须关联试接 '+i)
         if row['trial']:
             assigned.add(row['trial'])
@@ -183,6 +185,8 @@ def check(args, dj):
     if musical:
         score = read('music')
         missing = listening_tests - set(score['tests'])
+        build_missing = missing.intersection(rebuild.tests)
+        require(not build_missing, '缺合成或编曲的独立对听 '+', '.join(sorted(build_missing)))
         returns_missing = missing.intersection({'recast','bookend'})
         require(not returns_missing, '缺同底换唱或首尾呼应的听音对照 '+', '.join(sorted(returns_missing)))
         require(not missing, '缺分声部或编织的听音对照 '+', '.join(sorted(missing)))

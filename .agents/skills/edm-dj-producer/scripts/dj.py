@@ -55,7 +55,7 @@ def plan(card):
         end = max(end, b)
     ratio = rest / card['duration']
     print(f'休息 {rest:g}s / {ratio:.1%}', '超过25%，复核新长混剪' if ratio > .25 else '')
-    import returns
+    import returns, rebuild
     for key, method in returns.selected(card).items():
         print('实交复听', key, method, '核对首现与再现的时间、曲名和听感。撤掉则写明原因。')
     previous = None
@@ -77,6 +77,7 @@ def plan(card):
                 raise ValueError('returns 标记与回归类型不符，分开标注两个决定')
             if s.get('main') in ('recast','bookend') and rules[s['main']][0] != tag:
                 raise ValueError('returns.kind 与主策略不符')
+        notes.extend(rebuild.plan(s, card['duration'], rules))
         if {'bed_first','voice_first'} <= tags:
             raise ValueError('exchange 先换底和先换人声只能选一个')
         unknown = tags - {v[0] for v in rules.values()}
@@ -88,7 +89,12 @@ def plan(card):
         options.append('plain')
         priority = ('sentence','unstack','bar','drift','pulse','chords','space','hook','reprise')
         returning = tags.intersection({'repeat_bed','opening_return','repeat_voice','staged_drop'})
-        if 'exchange' in s or returning:
+        building = [k for k in rebuild.tests if k in options]
+        if building:
+            chosen = s.get('main')
+            order = priority + ((chosen,) if chosen in building else ()) + rebuild.tests
+            options.sort(key=lambda k: order.index(k) if k in order else len(order))
+        elif 'exchange' in s or returning:
             # Resolve conflicts first, keeping the order of earlier exchange-only plans.
             order = priority + ('breath','entrance','room')
             if returning:
@@ -214,6 +220,9 @@ def main():
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest='cmd',required=True)
     sub.add_parser('start')
+    sketch = sub.add_parser('sketch',help='用本地音符卡生成两小节合成器练习分轨，不能代替实作对听')
+    sketch.add_argument('card',type=Path)
+    sketch.add_argument('out',type=Path)
     sub.add_parser('tracklist',help='按已核对的交付件列本版时间、歌名和修改听点').add_argument('folder',type=Path)
     lyric = sub.add_parser('lyrics',help='为已核对的 MP3 另存逐句双语歌词，或只读核对')
     for key in ('folder','lines','mp3'):
@@ -262,8 +271,11 @@ def main():
     gate.add_argument('stage',choices=gates.stages)
     gate.add_argument('command',nargs=argparse.REMAINDER)
     args = parser.parse_args()
-    if args.cmd in ('music','match','timing','verify','tracklist','lyrics','phrase'):
+    if args.cmd in ('sketch','music','match','timing','verify','tracklist','lyrics','phrase'):
         try:
+            if args.cmd=='sketch':
+                import sketch
+                return sketch.render(json.loads(args.card.read_text())['sketch'],args.out)
             if args.cmd=='phrase':
                 import voices
                 rows = voices.check(json.loads(args.card.read_text()),shape)
@@ -294,7 +306,7 @@ def main():
             parser.error('BLOCK '+args.stage+' '+str(exc))
     if args.cmd == 'start':
         rows = records()
-        print('DJ Studio v1.6 |',len(rules),'strategies |',len(rows),'notes')
+        print('DJ Studio v1.7 |',len(rules),'strategies |',len(rows),'notes')
         if Path('EDM混剪偏好.md').exists():
             print('先读 EDM混剪偏好.md')
         if rows:
@@ -307,6 +319,7 @@ def main():
             baseline(h)
         print('读 references/music.md，DJ music 目录 [--refs 样板索引.json] [--require split weave recast bookend bridge mute outside]。')
         print('遇到换底、接唱、同曲和声或编织，先读 references/exchanges.md，DJ plan .agents/skills/edm-dj-producer/references/exchanges.json。分别标完整人声、换底、低频和落点。分开试 split 与 weave，先听干净版。')
+        print('音色复刻、自编伴奏或撤层丢鼓，读 references/rebuild.md，DJ plan .agents/skills/edm-dj-producer/references/rebuild.json。按主法选 --require repatch touch depth score restrike，分开试。')
         print('第二遍换主唱、同句换回答或首尾呼应，读 references/returns.md，DJ plan .agents/skills/edm-dj-producer/references/returns.json。先比两轮的同一位置，recast 和 bookend 各留独立对听。')
         print('听评先对齐实交版和原声。没查到就直说，听不清就标待核。已撤回的点不据此返工。')
         print('说唱、讲话、唱歌都留整句。换鼓与换人声分别定时，保留气口、弱起、收字和拖音，淡出不能吞字。断句标 cut_sentence，DJ phrase 文件.json 核剪口。')

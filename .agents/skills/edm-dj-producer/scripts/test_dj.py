@@ -5,6 +5,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import wave
+from struct import iter_unpack
+import rebuild
+import exchanges
 from gates import duration_bounds
 
 script = Path(__file__).resolve().with_name('dj.py')
@@ -151,7 +155,57 @@ with tempfile.TemporaryDirectory() as tmp:
     repeat_plan(bed,['opening_return'],ok=False)
     repeat_plan(opening,ok=False,main='recast')
     print('PASS repeated beds, alternate replies, motif-only endings and cue checks')
-    for i, freq in enumerate([110,330,660,880,220]):
+    assert 'rebuild.json' in intro
+    practice = example.parent/'rebuild.json'
+    demo = run('plan',practice)
+    assert [r.split()[1] for r in demo.splitlines() if r.startswith('首试 ')] == list(rebuild.tests)
+    assert '2 小节' in demo and '17.2500s' in demo and '18.7500s' in demo
+    base = json.loads(practice.read_text())
+    seam = base['seams'][0]
+    assert exchanges.trial(seam) == 'score' and exchanges.trial(dict(seam,main='plain')) is None
+    cue = seam['landing']
+    assert rebuild.landing(cue,48)['shift'] == 3.75
+    assert rebuild.landing(cue,18)['outside']
+    assert rebuild.landing(dict(cue,tail=14),48)['bars'] == 1
+    assert rebuild.landing(dict(cue,tail=.1,gap=.2,accent=.4,pickup=.1),1)['bars'] == 0
+    assert rebuild.landing(dict(cue,tail=13.25),48)['bars'] == 0
+    for invalid in [dict(bpm=0),dict(bpm=1e-320),dict(tail=-1),dict(gap=True),dict(beats=4.1),
+                    dict(accent=49),dict(pickup=15.1),dict(bpm=float('nan')),dict(typo=0)]:
+        try:
+            rebuild.landing(dict(cue,**invalid),48)
+        except ValueError:
+            continue
+        raise AssertionError(invalid)
+    (folder/'wrong.json').write_text(json.dumps(dict(base,seams=[dict(seam,tags=[])])))
+    run('plan','wrong.json',ok=False)
+    run('sketch',practice,'study')
+    run('sketch',practice,'study',ok=False)
+    run('sketch',practice,'again')
+    def samples(name):
+        src = folder/'study'/(name+'.wav')
+        assert src.read_bytes() == (folder/'again'/src.name).read_bytes()
+        with wave.open(str(src),'rb') as f:
+            assert f.getparams()[:4] == (2,2,24000,101250)
+            raw = f.readframes(f.getnframes())
+            assert raw[-4:] == bytes(4)
+            return [a[0] for a in iter_unpack('<h',raw)]
+    tracks = {p.stem:samples(p.stem) for p in (folder/'study').glob('*.wav')}
+    assert len(tracks) == 10 and all(0 < max(map(abs,v)) <= 29500 for v in tracks.values())
+    assert tracks['patch'] != tracks['touch'] and tracks['plain'] != tracks['patch']
+    for k in ['kick','bass','touch']:
+        assert tracks[k][::2] == tracks[k][1::2]
+    assert tracks['room'][::2] != tracks['room'][1::2]
+    for mix,parts in [('depth',['touch','room']),('bed',['depth','kick','bass']),('full',['bed','reply'])]:
+        assert max(abs(v-sum(p)) for v,*p in zip(tracks[mix],*[tracks[k] for k in parts])) <= 2
+    assert not any(tracks['reply'][:2*67500])  # Leave the first six beats untouched.
+    del tracks
+    for invalid in [dict(keys=[[8,.1,.7]]),dict(roots=[]),dict(answer=[[0,64,1,True]]),
+                    dict(edge_ms=-1),dict(chords=[[57],[59],[60],[62]])]:
+        (folder/'bad.json').write_text(json.dumps(dict(sketch=dict(base['sketch'],**invalid))))
+        run('sketch','bad.json','bad-study',ok=False)
+        assert not (folder/'bad-study').exists()
+    print('PASS fixed-tempo vocal handover, synth studies, isolated variables and stem sums')
+    for i, freq in enumerate([110,330,660,880,220,440]):
         subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i',
                         f'sine=f={freq}:d={1 if i == 3 else 2}',f'{i}.wav'],cwd=folder,check=True)
     run('make','mix','0.wav','1.wav','2.wav')
@@ -219,7 +273,8 @@ with tempfile.TemporaryDirectory() as tmp:
     (folder/'old').mkdir()
     save('old/scope',scope)
     (folder/'old/prep.pass').write_text(json.dumps(dict(workflow='1.4')))
-    run('music','old')
+    run('music','old','--require',*rebuild.tests)
+    assert set(rebuild.tests) <= set(json.loads((folder/'old/music.json').read_text())['tests'])
     assert 'voices' not in json.loads((folder/'old/music.json').read_text())
     card=json.loads(example.read_text())
     card['seams'][0].update(at=1,main='underlay',reject='overlap',
@@ -227,7 +282,9 @@ with tempfile.TemporaryDirectory() as tmp:
     card['moments']=[
         dict(id='B',at=1.3,tags=['repeat_bed'],why='same bed',main='recast'),
         dict(id='B',at=1.8,tags=['opening_return'],why='return',main='bookend',
-             returns=dict(kind='opening',first=[.15],again=[1.8]))]
+             returns=dict(kind='opening',first=[.15],again=[1.8])),
+        dict(id='A',at=.5,tags=['tone_mismatch'],why='hammer',main='repatch'),
+    ]
     card['clips'][0]['title']='Song A × Song B'
     card['clips'][1]['hook']='Song C'
     save('card',card)
@@ -245,6 +302,8 @@ with tempfile.TemporaryDirectory() as tmp:
     sweep['seams']['1']=dict(heard='voice',action='move bed',trial='',keepReason='skip')
     save('sweep',sweep)
     gate('design',ok=False,error='须关联试接')
+    save('card',dict(card,seams=[dict(card['seams'][0],main='score',tags=['vocal_only'])]))
+    gate('design',ok=False,error='合成或编曲 score须关联试接')
     save('card',dict(card,seams=[dict(card['seams'][0],main='recast')]))
     gate('design',ok=False,error='同底换唱或首尾呼应须关联试接')
     save('card',card)
@@ -319,6 +378,9 @@ with tempfile.TemporaryDirectory() as tmp:
     save('music',data)
     gate('audit',ok=False)
     data['sections']['B']['turn']='last two phrases resolve'
+    save('music',dict(data,required=['weave']))
+    gate('audit',ok=False,error='缺合成或编曲的独立对听 repatch')
+    data['tests']['repatch']=dict(before='0.wav',after='5.wav',heard='shorter attack')
     save('music',dict(data,required=['weave']))
     gate('audit',ok=False,error='缺同底换唱或首尾呼应的听音对照 bookend, recast')
     data['tests']['recast']=dict(before='1.wav',after='4.wav',heard='move first reply')
