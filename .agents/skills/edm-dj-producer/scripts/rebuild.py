@@ -11,7 +11,8 @@ def finite(x):
 sound_tests = ('repatch', 'touch', 'depth', 'score', 'restrike')
 groove_tests = ('motif', 'offbeat', 'ride')
 answer_tests = ('retake', 'trade')
-tests = sound_tests + groove_tests + answer_tests + ('kickreturn',)
+arrangement_tests = ('remap', 'omit', 'through', 'carrykeys', 'trace')
+tests = sound_tests + groove_tests + answer_tests + ('kickreturn',) + arrangement_tests
 
 
 def landing(cue, duration):

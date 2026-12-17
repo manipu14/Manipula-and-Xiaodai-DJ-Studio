@@ -79,7 +79,13 @@ def plan(card):
                 raise ValueError('returns 标记与回归类型不符，分开标注两个决定')
             if s.get('main') in ('recast','bookend') and rules[s['main']][0] != tag:
                 raise ValueError('returns.kind 与主策略不符')
-        notes.extend(rebuild.plan(s, card['duration'], rules))
+        if 'drop_window' in s:
+            import drop
+            short, detail = drop.window(s, card['duration'])
+            notes.append(detail)
+            if short:
+                tags.add('close_handoff')
+        notes.extend(rebuild.plan(dict(s, tags=tags), card['duration'], rules))
         if {'bed_first','voice_first'} <= tags:
             raise ValueError('exchange 先换底和先换人声只能选一个')
         unknown = tags - {v[0] for v in rules.values()}
@@ -94,7 +100,9 @@ def plan(card):
         building = [k for k in rebuild.tests if k in options]
         if building:
             chosen = s.get('main')
-            order = priority + ((chosen,) if chosen in building else ()) + rebuild.tests
+            # Suggest a contextual control first. Never rewrite the selected trial or its audit.
+            contextual = tuple(k for k in rebuild.arrangement_tests if k in building)
+            order = priority + contextual + ((chosen,) if chosen in building else ()) + rebuild.tests
             options.sort(key=lambda k: order.index(k) if k in order else len(order))
         elif 'exchange' in s or returning:
             # Resolve conflicts first, keeping the order of earlier exchange-only plans.
@@ -336,7 +344,7 @@ def main():
             parser.error('BLOCK '+args.stage+' '+str(exc))
     if args.cmd == 'start':
         rows = records()
-        print('DJ Studio v1.11 |',len(rules),'strategies |',len(rows),'notes')
+        print('DJ Studio v1.12 |',len(rules),'strategies |',len(rows),'notes')
         print('默认风格 · 硬核的框架，温柔的内核。先听纯伴奏，定各段 BPM、律动转换、留白和爆点。再选合适的歌词，完整人声跟伴奏拍位保调变速。见 references/music.md「力量和留白」。')
         if Path('EDM混剪偏好.md').exists():
             print('先读 EDM混剪偏好.md')
@@ -353,7 +361,8 @@ def main():
         print('想多交织又怕抢词，按 exchange.articulation 标新词和持音，试双向接唱。换人忽远忽近，用 DJ balance 分测全混、主唱和伴奏，听原速再决定。')
         print('尾音想换表情，先找同句另一次原唱 retake。短回应被盖，试 trade，把主奏让出、鼓低音和人声分开核。见 references/answers.md、answers.json 和 DJ answers。')
         print('音色复刻、自编伴奏或撤层丢鼓，读 references/rebuild.md，DJ plan .agents/skills/edm-dj-producer/references/rebuild.json。按主法选 --require repatch touch depth score restrike，分开试。')
-        print('旋律回来却不够有冲击，读 references/drop.md。DJ plan .agents/skills/edm-dj-producer/references/drop.json，DJ drop 同卡 新目录。先试首击后留住贝斯，延后连续底鼓。选 kickreturn 时 DJ music 目录 --require kickreturn，留实曲对听。')
+        print('换参考版本、高音零碎、换底突兀或主题抢唱，读 references/arrangement.md。DJ plan .agents/skills/edm-dj-producer/references/arrangement.json。试听带上实交原版，听到接手后的完整一句。')
+        print('旋律回来却不够有冲击，读 references/drop.md。DJ plan .agents/skills/edm-dj-producer/references/drop.json，DJ drop 同卡 新目录。用 drop_window 核回鼓后能否展开。接手太近先试 through。选 kickreturn 时 DJ music 目录 --require kickreturn，留实曲对听。')
         print('铺垫到高潮、抽帧感或人声推拉，读 references/groove.md，DJ plan .agents/skills/edm-dj-producer/references/groove.json。按需选 motif、offbeat、ride。先保护整句，固定伴奏再试推拉。')
         print('第二遍换主唱、同句换回答或首尾呼应，读 references/returns.md，DJ plan .agents/skills/edm-dj-producer/references/returns.json。先比两轮的同一位置，recast 和 bookend 各留独立对听。')
         print('听评先对齐实交版和原声。没查到就直说，听不清就标待核。已撤回的点不据此返工。')

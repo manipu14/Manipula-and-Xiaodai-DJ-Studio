@@ -246,6 +246,32 @@ with tempfile.TemporaryDirectory() as tmp:
         raise AssertionError(bad)
     def kcard(m):
         (folder/'kick.json').write_text(json.dumps(dict(dk,moments=[m])))
+    arrangement = example.parent/'arrangement.json'
+    assert arrangement.name in intro and 'drop_window' in intro
+    cases = json.loads(arrangement.read_text())['moments']
+    methods = ['remap','trace','carrykeys','omit','through','kickreturn']
+    result = run('plan',arrangement)
+    assert [line.split()[1] for line in result.splitlines() if line.startswith('首试 ')] == methods
+    assert [exchanges.trial(m) for m in cases] == methods
+    assert '回鼓后可用 3.7500s' in result and '回鼓后可用 18.7500s' in result
+    w = dict(handoff=11.25,phrase_end=14)
+    kcard(dict(point,drop_window=w))
+    close = run('plan','kick.json')
+    assert all(s in close for s in ('首试 through ','备选 kickreturn ','独立对听 kickreturn','回鼓后可用 0.0000s'))
+    kcard(dict(point,drop_window=w,tags=['flat_drop','cut_sentence']))
+    assert '首试 sentence ' in run('plan','kick.json')
+    kcard(dict(point,drop_window=dict(w,handoff=14)))
+    assert '首试 kickreturn ' in run('plan','kick.json')
+    kcard(dict(point,drop_window=dict(w,handoff=10),kickreturn=irregular))
+    assert '回鼓后可用 0.6800s' in run('plan','kick.json')
+    for invalid in (None,{},dict(handoff=12),dict(w,handoff=True),dict(w,handoff=15.1),
+                    dict(w,phrase_end=11.25),dict(w,phrase_end=16),dict(w,handoff=7.5)):
+        kcard(dict(point,drop_window=invalid))
+        run('plan','kick.json',ok=False,error='drop_window')
+    kcard(dict(point,drop_window=w,tags=['close_handoff']))
+    run('plan','kick.json',ok=False,error='drop_window')
+    kcard(dict(point,drop_window=w,kickreturn=None))
+    run('plan','kick.json',ok=False,error='drop_window')
     kcard(dict(point,tags=['staged_drop']))
     run('plan','kick.json',ok=False,error='flat_drop')
     kcard(dict(point,kickreturn=irregular))
@@ -479,6 +505,10 @@ with tempfile.TemporaryDirectory() as tmp:
     save('card',dict(card,seams=[dict(card['seams'][0],main='kickreturn',tags=['flat_drop'],
                                      kickreturn=dict(grid=[1,1.4,1.82],carry='short bass'))]))
     gate('design',ok=False,error='合成或编曲 kickreturn须关联试接')
+    for method in rebuild.arrangement_tests:
+        rules = json.loads((example.parent/'strategies.json').read_text())
+        save('card',dict(card,seams=[dict(card['seams'][0],main=method,tags=[rules[method][0]])]))
+        gate('design',ok=False,error='合成或编曲 '+method+'须关联试接')
     save('card',dict(card,seams=[dict(card['seams'][0],main='recast')]))
     gate('design',ok=False,error='同底换唱或首尾呼应须关联试接')
     save('card',card)

@@ -4,7 +4,9 @@
 
 锁定修改范围前复核本人指出的听点，分别记清已复现、没查到或暂时无法判断的依据。只把已核实要改的点和明确的偏好列入返工。已撤回的听点单独记更正。若旧范围已锁定，保留旧证据，按有效范围新建修订。不能为凑修前修后差异去改原音。
 
-**DJ Studio v1.11 沿用 v1.4 验收格式。** 定好 scope 后运行 `DJ music D`，按[逐段回听](music.md)核[力量和留白](music.md#力量和留白)，在 audit 前完成 music.json。开头、段内、独唱、附加层和换歌都查。新目录首次通过 prep 时锁定流程版本。已有 v1.2 或 v1.3 的 prep.pass 可按原流程复查，保留原证据。新修订另建目录。
+**DJ Studio v1.12 沿用 v1.4 验收格式。** 定好 scope 后运行 `DJ music D`，按[逐段回听](music.md)核[力量和留白](music.md#力量和留白)，在 audit 前完成 music.json。开头、段内、独唱、附加层和换歌都查。新目录首次通过 prep 时锁定流程版本。已有 v1.2 或 v1.3 的 prep.pass 可按原流程复查，保留原证据。新修订另建目录。
+
+采用[编排对照](arrangement.md)的 `remap trace carrykeys omit through` 时，按选用的主法逐项关联试接和 `music.tests`，和其他编曲策略一样检查。`drop_window` 只参与规划。核实际回鼓与接手拍位时重听实交，记录原版与候选各自的听点。
 
 从工程根执行，DJ 指 python3 -B .agents/skills/edm-dj-producer/scripts/dj.py。D 为本机 .dj-private 下的新任务目录。每步只写当前 JSON，再运行 DJ gate D 阶段名。所有文件路径相对工程根或绝对。以下是字段说明。ID、时间标签和编号用字符串，秒数为数字。开工先确定 scope.json，包含 version、limit（含尾音秒数）、ids（全部主段 ID）、focus（本人点名和制作人判断有风险的接缝标签）。不因重排删掉旧问题。保留旧版。相同输入可复查，已过关的输入变更则另建修订目录，复用未改的证据重新过关，不复制 pass。只做局部对照可用普通 compare，转入全曲须走盲听。
 

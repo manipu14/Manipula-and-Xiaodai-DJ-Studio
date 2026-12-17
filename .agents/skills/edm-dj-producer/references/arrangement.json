@@ -1,0 +1,20 @@
+{
+  "duration": 72,
+  "rests": [],
+  "clips": [
+    {"id":"A","role":"lead","range":[0,72],"bpm":128,"key":"Em","hook":"琴的切分被高声接走，歌手接力，末段再现","energy":4,"assets":["original keys","programmed drums","synth bass"]}
+  ],
+  "seams": [],
+  "moments": [
+    {"id":"A","at":0,"tags":["wrong_reference"],"main":"remap","why":"确认参考是另一个混音版。查开场之后的整体律动。"},
+    {"id":"A","at":3.75,"tags":["detached_high"],"main":"trace","why":"高声拖过原琴的切分和休止。"},
+    {"id":"A","at":7.5,"tags":["abrupt_bed"],"main":"carrykeys","why":"新歌手准备进，旧琴和低音同时收走。"},
+    {"id":"A","at":15,"tags":["theme_intrudes","late_motif"],"main":"omit","why":"想让主题早点出现，但插在交接前的回应抢了下一句。"},
+    {"id":"A","at":22.5,"tags":["flat_drop"],"main":"through","why":"试验延后回鼓，下一套伴奏可能接得太快。",
+     "kickreturn":{"bpm":128,"wait_beats":8,"carry":"反拍短低音和拍手继续。"},
+     "drop_window":{"handoff":30,"phrase_end":33.75}},
+    {"id":"A","at":45,"tags":["flat_drop"],"main":"kickreturn","why":"同一套底还有空间给另一声部完整回答。",
+     "kickreturn":{"bpm":128,"wait_beats":8,"carry":"亮主奏接回前句，低音与拍手带拍。"},
+     "drop_window":{"handoff":67.5,"phrase_end":56.25}}
+  ]
+}

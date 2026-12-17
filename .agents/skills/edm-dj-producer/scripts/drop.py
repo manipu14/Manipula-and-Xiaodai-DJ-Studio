@@ -33,6 +33,30 @@ def cue(row, duration):
     return dict(grid=grid, carry=spec['carry'].strip())
 
 
+def window(row, duration):
+    """Compare a proposed return with the next audible handover, in arrangement seconds."""
+    w = row['drop_window']
+    if 'flat_drop' not in row['tags'] or not isinstance(row.get('kickreturn'), dict):
+        raise ValueError('drop_window 需要 flat_drop 和待比较的 kickreturn 拍位')
+    if not (isinstance(w, dict) and set(w) == {'handoff', 'phrase_end'}
+            and all(finite(t) and row['at'] < t <= duration for t in w.values())):
+        raise ValueError('drop_window 填下一次接手 handoff 和原计划乐句结束 phrase_end，均为首击后的本版秒数')
+    back = cue(row, duration)['grid'][-1]
+    end, change = w['phrase_end'], w['handoff']
+    if end <= back:
+        raise ValueError('drop_window.phrase_end 须在拟回鼓之后，标出需要展开的乐句')
+    # A handover exactly at the release leaves the full phrase intact.
+    short = change < end
+    if change <= back:
+        detail = '连续回鼓前或同拍已换主角。'
+    elif short:
+        detail = f'比乐句收尾早 {end-change:.4f}s。'
+    else:
+        detail = '有空间听完这句，仍与原版比较。'
+    return short, (f'拟回鼓 {back:.4f}s，下一次接手 {change:.4f}s，'
+                   f'回鼓后可用 {max(0, change-back):.4f}s，原句至 {end:.4f}s。'+detail)
+
+
 def describe(row, duration):
     c = cue(row, duration)
     g = c['grid']

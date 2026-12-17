@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from rebuild import finite, tests as build_tests
+from rebuild import finite, tests as build_tests, arrangement_tests
 
 checks = ('split','weave','recast','bookend','bridge','mute') + build_tests + ('outside',)
 
@@ -86,6 +86,8 @@ def new(args):
         json.dump(data,f,ensure_ascii=False,indent=2)
     print(path,'逐段填实际听感。说唱、讲话、唱歌留整句，DJ phrase 检查剪口，见 references/music.md')
     print('力量和留白 · hook 记动机，arc 记蓄力、留白和爆点在哪一拍，layers 记高低声部如何交接，pulse 记伴奏 BPM、换律动和配唱重音。先单听伴奏，再等响比较同窗全混，听过下一句。')
+    if set(keys).intersection(arrangement_tests + ('kickreturn',)):
+        print('编排取舍 · 见 references/arrangement.md。原版与新案等响听到下一句。arc 写谁接手、何时收句，layers 写哪一轨进退，heard 写保留或撤回的理由。')
     if 'kickreturn' in keys:
         print('kickreturn · arc 写首击和连续回鼓的实际拍位，pulse 写谁在中间带拍。tests 留同一句直接进鼓与延后进鼓的实曲，只动底鼓，听末字、低音和下一句。')
 

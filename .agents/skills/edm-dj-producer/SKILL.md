@@ -3,7 +3,7 @@ name: edm-dj-producer
 description: 供 edm-dj小呆1.0、1.1 和二次元dj小呆制作和返修 EDM 混剪、主题串烧、双曲和三曲混搭、DJ mashup 和单曲 Remix。用于重编原曲、人声接龙开场、试听收尾、对照小样、库外选歌、人声伴奏分开衔接、编织式混搭、持音接唱、同句另选唱法、短人声与合成器问答、换人远近、同曲和声接手、同底换唱、同句换回答、首尾呼应、Drop 分层、底鼓延后回归、合成器音色复刻与接力、自编伴奏、合成器动机铺垫、反拍短音与抽帧感、人声保调变速和句内推拉、分轨重建、撤层后补正拍、查踩拍与漂移、等响比较和 MP3 交付复核。歌词翻译小呆用它给实交版另存随进度逐句切换的双语歌词，检查单文件离线播放。
 ---
 
-# DJ Studio v1.11
+# DJ Studio v1.12
 
 在工程根运行。下文 DJ 代表 `python3 -B .agents/skills/edm-dj-producer/scripts/dj.py`。
 
@@ -30,6 +30,8 @@ description: 供 edm-dj小呆1.0、1.1 和二次元dj小呆制作和返修 EDM �
 按需在首次建卡时用 `DJ music 目录 --require split weave`。先对听直接接手与分开交接，再在选定的底上对听有无编织。实际取舍记入 music.json，audit 核对两类证据，qa 从母带重新找句和接点。见[验收规则](references/exchanges.md)。
 
 **复刻合成器、给清唱编曲、撤层后丢鼓** 先读[音色复刻与自编伴奏](references/rebuild.md)，跑 `DJ plan .agents/skills/edm-dj-producer/references/rebuild.json`。锁音符先听干声，再试弹法与空间。先听鼓和低音如何推进、高音怎样预告和展开。配唱后核回答是否碰到吸气或字头。按缺口从 `repatch touch depth score restrike` 选主法，对实际片段分项等响比较。练习分轨仅供学习。限定全自制时，从空目录只用自写音符、合成轨和允许的人声重建一次。
+
+**换参考版本、高音零碎、换底突兀或主题抢唱** 读[听完下一句再选编排](references/arrangement.md)，跑 `DJ plan .agents/skills/edm-dj-producer/references/arrangement.json`。核具体混音版和后段速度，用 `trace` 跟奏原琴。换人时分别试 `carrykeys` 陪到新句唱完和 `omit` 撤掉抢唱的回应。用 `drop_window` 检查回鼓后能否把乐句走完，交接太近先试 `through`。原实交参加等响对听，逐项留证。
 
 **Drop 旋律清楚却缺冲击** 读[旋律先回来，底鼓何时接手](references/drop.md)，跑 `DJ plan .agents/skills/edm-dj-producer/references/drop.json`。按主旋律、和弦、贝斯、鼓、音效逐层撤听。用 `DJ drop 同卡 新目录` 练习只改连续底鼓的进场。实曲先核尾字和贝斯能否带拍，再试 `flat_drop` → `kickreturn`，留直接进和延后进的实曲对照。失去拍感就缩短等待或恢复原版。
 

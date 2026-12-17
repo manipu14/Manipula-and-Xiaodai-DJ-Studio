@@ -21,6 +21,7 @@ python3 -B "$dj" plan "$skill/references/exchanges.json"
 python3 -B "$dj" plan "$skill/references/returns.json"
 python3 -B "$dj" plan "$skill/references/rebuild.json"
 python3 -B "$dj" plan "$skill/references/groove.json"
+python3 -B "$dj" plan "$skill/references/arrangement.json"
 python3 -B "$dj" plan "$skill/references/answers.json"
 python3 -B "$skill/scripts/test_dj.py"
 ```
@@ -68,6 +69,12 @@ python3 -B "$dj" groove "$skill/references/groove.json" .dj-private/groove-01
 Compare `hidden` with `hint` for early exposure to the hook, `hint` with `gaps` for shorter notes between kicks, and `gaps` with `push` for one displaced keyboard accent over the same beat. Solo `bed` and `bright` to check the rests. The exercise uses synthesized notes throughout. Test the actual voice separately, including its breath, consonants and final release.
 
 On a production card, `groove` calculates the dry gap before the next beat and `retime` maps five source landmarks to a constant target tempo. Mark the chosen method with `main` and its matching tag. Each of `motif`, `offbeat` and `ride` needs its own comparison from the actual project when selected.
+
+## Listen through the handover
+
+Use the [arrangement guide](.agents/skills/edm-dj-producer/references/arrangement.md) and [example card](.agents/skills/edm-dj-producer/references/arrangement.json) to check the exact remix, trace a keyboard phrase or compare keeping the keys with clearing a lead response. Include the previous delivery in each listening round. Start one line early and play through the next complete line.
+
+For a proposed kick return, add `drop_window` to a `flat_drop` cue with `kickreturn` timing. Enter `handoff` and `phrase_end` in seconds on the current mix timeline. When the next part takes over before the phrase can finish, the planner suggests keeping the groove going. Your selected `main` still determines which comparison to document.
 
 ## Arrange and review a full mix
 
@@ -154,6 +161,8 @@ Use idea for proposals, tested for trials, revise for requested changes and acce
 For a full mix explicitly approved by the listener, add `--release .dj-private/Session` to the `log` command with status `accepted`. This checks the closed session and records the release path and hash locally. The next `start` checks recent approved files. Keep later edits in separate sessions.
 
 ## Changelog
+
+2026-12-17 · v1.12 adds [five arrangement comparisons](.agents/skills/edm-dj-producer/references/arrangement.md) and optional phrase timing for kick returns. Each selected method carries its own listening evidence through design and review. Existing plan cards still work.
 
 2026-12-17 · v1.11 adds [a delayed kick return](.agents/skills/edm-dj-producer/references/drop.md) to planning and listening checks. `DJ drop` renders an original eight-bar comparison with separate parts. The two mixes differ only in kick placement. Existing arrangements keep the v1.4 session format.
 
