@@ -223,6 +223,53 @@ with tempfile.TemporaryDirectory() as tmp:
         assert part(a,0,x)==part(b,0,x) and part(a,x,y)!=part(b,x,y) and part(a,y,d)==part(b,y,d)
     assert not any(part('bright',11.65,11.715)) and any(part('bed',11.65,11.715))
     print('PASS motif, offbeat and voice timing plans, controlled mixes and dry rests')
+    import drop
+    from array import array
+    dropfile = example.parent/'drop.json'
+    dk = json.loads(dropfile.read_text())
+    point = dk['moments'][0]
+    assert 'DJ drop' in intro and 'kickreturn' in intro
+    text = run('plan',dropfile)
+    assert all(s in text for s in ('首试 kickreturn','7.5000s','7 个底鼓','11.2500s'))
+    assert exchanges.trial(point) == 'kickreturn'
+    irregular = dict(grid=[7.5,7.97,8.43,8.88,9.32],carry='bass')
+    assert drop.cue(dict(point,kickreturn=irregular),15)['grid'][-1] == 9.32
+    spec = point['kickreturn']
+    for bad in (None,{},dict(spec,bpm=True),dict(spec,wait_beats=1),dict(spec,wait_beats=2.1),
+                dict(spec,bpm=0),dict(spec,bpm=64),dict(spec,carry=' '),dict(spec,grid=[]),
+                dict(irregular,grid=[7.5,8,8]),dict(irregular,grid=[7.6,8,9]),
+                dict(irregular,grid=[7.5,float('nan'),9]),dict(irregular,grid=[7.5,8,15])):
+        try:
+            drop.cue(dict(point,kickreturn=bad),15)
+        except ValueError:
+            continue
+        raise AssertionError(bad)
+    def kcard(m):
+        (folder/'kick.json').write_text(json.dumps(dict(dk,moments=[m])))
+    kcard(dict(point,tags=['staged_drop']))
+    run('plan','kick.json',ok=False,error='flat_drop')
+    kcard(dict(point,kickreturn=irregular))
+    assert '9.3200s' in run('plan','kick.json')
+    run('drop','kick.json','nofolder',ok=False,error='八小节')
+    assert not (folder/'nofolder').exists()
+    kcard({k:v for k,v in point.items() if k!='kickreturn'})
+    run('plan','kick.json',ok=False,error='carry')
+    run('drop',dropfile,'kcheck')
+    run('drop',dropfile,'kcheck',ok=False)
+    def drum_pcm(name):
+        with wave.open(str(folder/'kcheck'/(name+'.wav')),'rb') as f:
+            assert f.getparams()[:4] == (1,2,24000,360000)
+            result=array('h',f.readframes(f.getnframes()))
+            if sys.byteorder=='big':
+                result.byteswap()
+            return result
+    left,right,extra,kick = map(drum_pcm,('A','B','extra','kick'))
+    assert all(a-b==e for a,b,e in zip(left,right,extra))
+    assert all(b==sum(stems) for b,*stems in zip(right,kick,*map(drum_pcm,('lead','chord','bass','kit','fx'))))
+    def active(a):
+        return [i for i in range(32) if any(a[i*11250:(i+1)*11250])]
+    assert active(extra)==list(range(17,24)) and active(kick)==[16]+list(range(24,32))
+    print('PASS kickreturn beat grids, audio null, exact stem sums and isolated kick placement')
     base = json.loads(practice.read_text())
     seam = base['seams'][0]
     assert exchanges.trial(seam) == 'score' and exchanges.trial(dict(seam,main='plain')) is None
@@ -407,6 +454,7 @@ with tempfile.TemporaryDirectory() as tmp:
         dict(id='A',at=.5,tags=['tone_mismatch'],why='hammer',main='repatch'),
         dict(id='A',at=.65,tags=['vocal_push'],why='one accent',main='ride'),
         dict(id='A',at=.7,tags=['flat_tail'],why='different ending',main='retake'),
+        dict(point,at=.75,kickreturn=dict(irregular,grid=[.75,1.2,1.6])),
         case,
     ]
     card['clips'][0]['title']='Song A × Song B'
@@ -428,6 +476,9 @@ with tempfile.TemporaryDirectory() as tmp:
     gate('design',ok=False,error='须关联试接')
     save('card',dict(card,seams=[dict(card['seams'][0],main='score',tags=['vocal_only'])]))
     gate('design',ok=False,error='合成或编曲 score须关联试接')
+    save('card',dict(card,seams=[dict(card['seams'][0],main='kickreturn',tags=['flat_drop'],
+                                     kickreturn=dict(grid=[1,1.4,1.82],carry='short bass'))]))
+    gate('design',ok=False,error='合成或编曲 kickreturn须关联试接')
     save('card',dict(card,seams=[dict(card['seams'][0],main='recast')]))
     gate('design',ok=False,error='同底换唱或首尾呼应须关联试接')
     save('card',card)
@@ -503,6 +554,9 @@ with tempfile.TemporaryDirectory() as tmp:
     save('music',data)
     gate('audit',ok=False)
     data['sections']['B']['turn']='last two phrases resolve'
+    save('music',dict(data,required=['weave']))
+    gate('audit',ok=False,error='缺合成或编曲的独立对听 kickreturn')
+    data['tests']['kickreturn']=dict(before='0.wav',after='voice.wav',heard='bass supports the gap')
     save('music',dict(data,required=['weave']))
     gate('audit',ok=False,error='缺合成或编曲的独立对听 repatch')
     data['tests']['repatch']=dict(before='0.wav',after='5.wav',heard='shorter attack')
@@ -583,10 +637,10 @@ with tempfile.TemporaryDirectory() as tmp:
     reply = dict(at=.16,title='Song A × Song B',heard='both notes intact',pulse='bass stays')
     for bad,msg in [(dict(reply,at=2),'唱句起点越界'),(dict(reply,pulse='待听'),'实证 pulse'),
                     (dict(reply,omitted='drop double'),'撤回唱句')]:
-        qa['music']['answers']=dict(moment5=dict(omitted='keep original take'),moment6=bad)
+        qa['music']['answers']=dict(moment5=dict(omitted='keep original take'),moment7=bad)
         save('qa',qa)
         gate('qa',ok=False,error=msg)
-    qa['music']['answers']=dict(moment5=dict(omitted='keep original take'),moment6=reply)
+    qa['music']['answers']=dict(moment5=dict(omitted='keep original take'),moment7=reply)
     save('qa',qa)
     gate('qa',ok=False,error='复听实交人声')
     for span in [[.3,1.2],[.3,2.01]]:

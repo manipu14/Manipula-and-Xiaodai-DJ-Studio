@@ -2,6 +2,8 @@
 
 A production skill for single-track remixes, DJ edits and mashups. Prepare phrase cards, choose a transition, compare level-matched alternatives and revisit earlier listening notes. The agent instructions and listening interface are in Chinese.
 
+Start with the instrumental. Map tempo, groove changes and peak beats, then listen through each peak with the vocals muted. Choose complete lines that support the arrangement and fit their accents to the local beat map while keeping pickups and releases intact.
+
 The default sound pairs hard-hitting drums and bass with an intimate vocal or melodic detail. Use space, changes in tone and shifts in distance to give the music room to breathe. [Listen through the peak](.agents/skills/edm-dj-producer/references/music.md#力量和留白) to hear what carries the emotion as the arrangement opens up.
 
 ## Quick start
@@ -152,6 +154,10 @@ Use idea for proposals, tested for trials, revise for requested changes and acce
 For a full mix explicitly approved by the listener, add `--release .dj-private/Session` to the `log` command with status `accepted`. This checks the closed session and records the release path and hash locally. The next `start` checks recent approved files. Keep later edits in separate sessions.
 
 ## Changelog
+
+2026-12-17 · v1.11 adds [a delayed kick return](.agents/skills/edm-dj-producer/references/drop.md) to planning and listening checks. `DJ drop` renders an original eight-bar comparison with separate parts. The two mixes differ only in kick placement. Existing arrangements keep the v1.4 session format.
+
+2026-12-17 · v1.10.2 puts instrumental design first in startup, arrangement planning and section reviews. The score and ride strategies now follow the backing track’s beat map. Existing sessions keep their original format.
 
 2026-12-17 · v1.10.1 brings the shared sound into startup and section reviews. It reuses the existing hook, arc, layers and pulse fields and keeps the v1.4 session format.
 

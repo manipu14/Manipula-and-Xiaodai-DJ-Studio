@@ -224,6 +224,9 @@ def main():
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest='cmd',required=True)
     sub.add_parser('start')
+    dr = sub.add_parser('drop',help='同一段八小节原创伴奏，听连续底鼓直接进或延后回归')
+    dr.add_argument('card',type=Path)
+    dr.add_argument('out',type=Path)
     exercise = sub.add_parser('groove',help='用八小节练习分听动机、反拍短音与局部推拉')
     exercise.add_argument('card',type=Path)
     exercise.add_argument('out',type=Path)
@@ -287,8 +290,11 @@ def main():
     gate.add_argument('stage',choices=gates.stages)
     gate.add_argument('command',nargs=argparse.REMAINDER)
     args = parser.parse_args()
-    if args.cmd in ('groove','sketch','music','match','timing','balance','answers','verify','tracklist','lyrics','phrase'):
+    if args.cmd in ('drop','groove','sketch','music','match','timing','balance','answers','verify','tracklist','lyrics','phrase'):
         try:
+            if args.cmd=='drop':
+                import drop
+                return drop.exercise(json.loads(args.card.read_text()),args.out)
             if args.cmd=='groove':
                 import groove
                 return groove.exercise(json.loads(args.card.read_text()),args.out)
@@ -330,8 +336,8 @@ def main():
             parser.error('BLOCK '+args.stage+' '+str(exc))
     if args.cmd == 'start':
         rows = records()
-        print('DJ Studio v1.10.1 |',len(rules),'strategies |',len(rows),'notes')
-        print('默认风格 · 硬核的框架，温柔的内核。先找最动人的一句或旋律，再安排留白、光影和爆发。见 references/music.md「力量和留白」。')
+        print('DJ Studio v1.11 |',len(rules),'strategies |',len(rows),'notes')
+        print('默认风格 · 硬核的框架，温柔的内核。先听纯伴奏，定各段 BPM、律动转换、留白和爆点。再选合适的歌词，完整人声跟伴奏拍位保调变速。见 references/music.md「力量和留白」。')
         if Path('EDM混剪偏好.md').exists():
             print('先读 EDM混剪偏好.md')
         if rows:
@@ -347,6 +353,7 @@ def main():
         print('想多交织又怕抢词，按 exchange.articulation 标新词和持音，试双向接唱。换人忽远忽近，用 DJ balance 分测全混、主唱和伴奏，听原速再决定。')
         print('尾音想换表情，先找同句另一次原唱 retake。短回应被盖，试 trade，把主奏让出、鼓低音和人声分开核。见 references/answers.md、answers.json 和 DJ answers。')
         print('音色复刻、自编伴奏或撤层丢鼓，读 references/rebuild.md，DJ plan .agents/skills/edm-dj-producer/references/rebuild.json。按主法选 --require repatch touch depth score restrike，分开试。')
+        print('旋律回来却不够有冲击，读 references/drop.md。DJ plan .agents/skills/edm-dj-producer/references/drop.json，DJ drop 同卡 新目录。先试首击后留住贝斯，延后连续底鼓。选 kickreturn 时 DJ music 目录 --require kickreturn，留实曲对听。')
         print('铺垫到高潮、抽帧感或人声推拉，读 references/groove.md，DJ plan .agents/skills/edm-dj-producer/references/groove.json。按需选 motif、offbeat、ride。先保护整句，固定伴奏再试推拉。')
         print('第二遍换主唱、同句换回答或首尾呼应，读 references/returns.md，DJ plan .agents/skills/edm-dj-producer/references/returns.json。先比两轮的同一位置，recast 和 bookend 各留独立对听。')
         print('听评先对齐实交版和原声。没查到就直说，听不清就标待核。已撤回的点不据此返工。')

@@ -11,7 +11,7 @@ def finite(x):
 sound_tests = ('repatch', 'touch', 'depth', 'score', 'restrike')
 groove_tests = ('motif', 'offbeat', 'ride')
 answer_tests = ('retake', 'trade')
-tests = sound_tests + groove_tests + answer_tests
+tests = sound_tests + groove_tests + answer_tests + ('kickreturn',)
 
 
 def landing(cue, duration):
@@ -55,6 +55,9 @@ def plan(row, duration, rules):
         if r['outside']:
             notes.append('重音超出本版。重排留时或换完整乐句，再核时限。')
         notes.append('保留原位版。听尾音、弱起和下一句，再按实际小节重标全曲。')
+    if main == 'kickreturn' or 'kickreturn' in row:
+        import drop
+        notes.append(drop.describe(row, duration))
     if 'groove' in row or 'retime' in row:
         import groove
         notes.extend(groove.plan(row, duration))

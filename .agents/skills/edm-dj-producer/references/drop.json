@@ -1,0 +1,12 @@
+{
+  "duration":15,
+  "rests":[],
+  "clips":[
+    {"id":"A","role":"lead","range":[0,15],"bpm":128,"key":"Em","hook":"短旋律先出现，收住低频，旋律回来后再给连续底鼓","energy":4,"assets":["original synth","programmed drums"]}
+  ],
+  "seams":[],
+  "moments":[
+    {"id":"A","at":7.5,"tags":["flat_drop"],"main":"kickreturn","why":"亮旋律回来时，底鼓也立刻铺满，下一句没有推进。先固定其余声部。",
+     "kickreturn":{"bpm":128,"wait_beats":8,"carry":"让拍后的贝斯和短和弦继续给出律动，高声重新唱出前两小节的旋律。"}}
+  ]
+}
