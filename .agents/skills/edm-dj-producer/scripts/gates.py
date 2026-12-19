@@ -33,8 +33,9 @@ def check(args, dj):
     base, target = args.folder, args.stage
     hashes = {}
     first = base/'prep.pass'
-    initial = json.loads(first.read_text()) if first.exists() else dict(workflow='1.4', phraseCheck=1)
+    initial = json.loads(first.read_text()) if first.exists() else dict(workflow='1.4', phraseCheck=1, intervalCheck=1)
     workflow = initial.get('workflow','1.2')
+    intervals = initial.get('intervalCheck',0)
     phrases = initial.get('phraseCheck',0)
     require(workflow in ('1.2','1.3','1.4'),'无法识别流程版本，请先核对 prep.pass')
     modern = workflow=='1.4'
@@ -52,7 +53,7 @@ def check(args, dj):
         else:
             require(stage==target, '请先完成 '+stage)
             with dest.open('x') as f:
-                json.dump(dict(workflow=workflow,phraseCheck=phrases,
+                json.dump(dict(workflow=workflow,phraseCheck=phrases,intervalCheck=intervals,
                                time=datetime.datetime.now().astimezone().isoformat(),files=hashes),f,indent=2)
         if stage==target:
             print('PASS',stage, dest,'仅核证据，待本人听评')
@@ -228,6 +229,8 @@ def check(args, dj):
         answers.qa(qa['music'],card,seconds)
         if phrases or 'voices' in score:
             voices.final(qa['music'],voice_lengths,seconds)
+            if intervals or 'intervals' in qa['music']:
+                voices.intervals(qa['music'],score['voices'],card,seconds)
     for i in ids_by_seam:
         r = qa['seams'][i]
         fields(r,'pulse bridge neighbors')

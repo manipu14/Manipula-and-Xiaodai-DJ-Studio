@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mixroom · 小呆多轨工作台</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 35 30" width="32" height="29" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M3 12v6M10 6v18M17 2v26M24 8v14M31 12v6"/></svg>MIXROOM</div>
+  <div class="sep"></div>
+  <select id="projects" aria-label="切换工程"></select>
+  <button id="new" title="新建空白工程" data-icon="plus">新建</button>
+  <button id="copy" title="另存为新工程，沿用同一套音频" data-icon="copy">另存</button>
+  <span class="fill"></span>
+  <button id="status" title="本地自动保存 · 点此立即保存">正在连接</button>
+  <div class="sep"></div>
+  <button id="undo" class="icon" title="撤销 ⌘Z" data-icon="undo"></button>
+  <button id="redo" class="icon" title="重做 ⇧⌘Z" data-icon="redo"></button>
+  <button id="import" class="primary" data-icon="in">导入音轨</button>
+  <input id="files" type="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg,.aac,.aif,.aiff,.webm" multiple hidden>
+</header>
+<div id="alert" hidden></div>
+<nav>
+  <div class="transport">
+    <button id="rewind" class="icon" data-icon="home" title="回到首个片段 ↵"></button>
+    <button id="play" data-icon="play" title="播放 / 暂停 · 空格"></button>
+    <button id="stop" class="icon" data-icon="stop" title="停止并回到播放起点"></button>
+    <button id="loop" class="icon" data-icon="loop" title="循环所选范围 · L"></button>
+  </div>
+  <button id="position" class="clock" title="点击输入时间"></button>
+  <div class="bpm"><strong id="tempo">128</strong> BPM</div>
+  <div id="compare"><button id="edit" class="on">当前混音</button><button id="ref" title="同一位置播放定稿，使用整段等响补偿">定稿对听</button></div>
+  <span class="fill"></span>
+  <div class="speaker" data-icon="volume"></div>
+  <input type="range" id="monitor" min="-60" max="0" step="1" title="监听音量">
+  <output id="monitorDb"></output>
+  <div class="meters" title="监听峰值，亮红时请调低监听音量"><div><i></i></div><div><i></i></div></div>
+</nav>
+<main>
+<section id="editor">
+  <div class="tools">
+    <strong>多轨编排</strong><span id="count"></span>
+    <div class="sep"></div>
+    <button id="cut" title="在播放头分割选中片段 · B" data-icon="cut">分割</button>
+    <button id="deleteClip" class="danger" title="删除选中片段 · Delete / ⌫ · 后续片段留在原位" data-icon="trash" aria-keyshortcuts="Delete Backspace">删除片段</button>
+    <button id="snap" title="拖动和分割时吸附到四分之一拍" data-icon="magnet">吸附</button>
+    <button id="range" title="在标尺上拖出范围，点击回到选区并循环" data-icon="range">拖标尺选区</button>
+    <span class="fill"></span>
+    <button id="compact" class="icon" title="紧凑显示所有音轨" data-icon="rows"></button>
+    <button id="smaller" class="icon" title="缩小" data-icon="minus"></button>
+    <input type="range" min="0" max="10" value="0" step=".1" id="zoom" title="时间轴缩放">
+    <button id="larger" class="icon" data-icon="plus" title="放大"></button>
+    <button id="fit" class="icon" title="适合窗口" data-icon="fit"></button>
+  </div>
+  <div id="scroll">
+    <div id="sheet">
+      <div id="bargrid"></div>
+      <div id="toprow"><div class="corner">音轨 <span>静音 / 独听</span></div><div id="ruler"></div></div>
+      <div id="rows"></div>
+      <div id="area"></div>
+      <div id="line"></div>
+    </div>
+  </div>
+  <footer><span id="hint">拖动波形两端修剪　·　拖动左右上角设置淡入淡出</span><span class="fill"></span><span id="format">立体声</span></footer>
+</section>
+<aside>
+  <div class="panel">
+    <div class="panelhead"><h2>片段编辑</h2><span class="fill"></span><button id="reset" data-icon="reset" title="保留位置，复位增益、声像和淡入淡出">复位</button><button id="remove" class="danger" data-icon="trash" title="仅删除当前片段，保留原素材 · ⌘Z 撤销">删除片段</button></div>
+    <div id="nothing">点击波形或轨道名称，选择要编辑的片段</div>
+    <div id="props" hidden>
+      <div class="focusname"><i></i><input id="name" maxlength="75" aria-label="音轨名称"><button id="up" data-icon="up" class="icon" title="上移一轨"></button><button id="down" class="icon" data-icon="down" title="下移一轨"></button></div>
+      <div class="timepair">
+        <label>起始位置<input id="start" spellcheck="false" title="分:秒.毫秒，或输入绝对秒数"></label>
+        <label>片段长度<input id="duration" spellcheck="false" title="填写时长，按秒或分:秒.毫秒，保持左端不动"></label>
+      </div>
+      <div class="clipinfo">
+        <div class="sourceLabels"><span>入点 <output id="sourceIn"></output></span><span>出点 <output id="sourceOut"></output></span></div>
+        <div id="sourceRange">
+          <div id="sourceSpan">
+            <button id="inGrip" role="slider" aria-label="素材入点" title="拖动入点 · 左右键微调"></button>
+            <button id="outGrip" role="slider" aria-label="素材出点" title="拖动出点 · 左右键微调"></button>
+          </div>
+        </div>
+        <div class="sourceHelp">拖两端修剪素材 · 按住 Shift 细调</div>
+      </div>
+      <div class="field"><label for="db">增益</label><span><input id="db" type="number" step=".1" min="-60" max="12"> dB</span></div>
+      <input id="gain" type="range" min="-60" max="12" step=".1" aria-label="增益滑杆">
+      <div class="field"><label for="pan">声像</label><output id="panLabel">居中</output></div>
+      <input id="pan" type="range" min="-100" max="100" step="1" title="双击回到中央">
+      <div class="timepair fades">
+        <label><b data-icon="fadein">淡入</b><span><input id="fadeIn" type="number" min="0" step=".01"> 秒</span></label>
+        <label><b data-icon="fadeout">淡出</b><span><input id="fadeOut" type="number" min="0" step=".01"> 秒</span></label>
+      </div>
+      <div class="actions"><button id="mute">M　静音</button><button id="solo">S　独听</button></div>
+    </div>
+  </div>
+  <div class="panel markers">
+    <div class="panelhead"><h2>协作标记</h2><span id="noteCount"></span><span class="fill"></span><button id="mark" data-icon="plus">在此标记</button></div>
+    <form id="comment" hidden>
+      <div id="place"></div>
+      <textarea id="text" required rows="3" maxlength="500" placeholder="在这里写想法，小呆能读到…"></textarea>
+      <div><button type="button" id="cancel">取消</button><button class="primary">保存标记</button></div>
+    </form>
+    <div id="notes"></div>
+  </div>
+</aside>
+</main>
+<div id="trimReadout" hidden></div>
+<div id="toast" role="status" hidden></div>
+<dialog id="dialog"><form method="dialog"><h2 id="question"></h2><input id="answer" maxlength="100" required><div><button value="cancel" formnovalidate>取消</button><button value="ok" class="primary">确定</button></div></form></dialog>
+</body>
+</html>

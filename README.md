@@ -6,6 +6,10 @@ Start with the instrumental. Map tempo, groove changes and peak beats, then list
 
 The default sound pairs hard-hitting drums and bass with an intimate vocal or melodic detail. Use space, changes in tone and shifts in distance to give the music room to breathe. [Listen through the peak](.agents/skills/edm-dj-producer/references/music.md#力量和留白) to hear what carries the emotion as the arrangement opens up.
 
+## Mixroom multitrack editor
+
+Run `python3 -B DJ_Workbench/server.py serve --open` on macOS with Python 3.10 or later. The [local editor](DJ_Workbench/README.md) starts with an empty project. Import audio in Chrome to split and trim clips, adjust levels and fades, loop a selection or leave timed notes. Keep the entire `.dj-private/MixRoom` directory when backing up your projects. Audio, edit history and project files stay on your computer.
+
 ## Quick start
 
 From the project root with Python 3.10+ and FFmpeg including ffprobe on PATH, run
@@ -161,6 +165,10 @@ Use idea for proposals, tested for trials, revise for requested changes and acce
 For a full mix explicitly approved by the listener, add `--release .dj-private/Session` to the `log` command with status `accepted`. This checks the closed session and records the release path and hash locally. The next `start` checks recent approved files. Keep later edits in separate sessions.
 
 ## Changelog
+
+2026-12-19 · Mixroom v1.2 adds the local multitrack editor, with draggable clip boundaries, explicit delete buttons, undo and revision checks.
+
+2026-12-19 · v1.13 adds [vocal and accompaniment interval checks](.agents/skills/edm-dj-producer/references/music.md#人声与伴奏音程) to every listening pass before delivery. New full sessions require notes for each vocal source in the final mix.
 
 2026-12-17 · v1.12 adds [five arrangement comparisons](.agents/skills/edm-dj-producer/references/arrangement.md) and optional phrase timing for kick returns. Each selected method carries its own listening evidence through design and review. Existing plan cards still work.
 

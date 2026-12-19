@@ -344,8 +344,9 @@ def main():
             parser.error('BLOCK '+args.stage+' '+str(exc))
     if args.cmd == 'start':
         rows = records()
-        print('DJ Studio v1.12 |',len(rules),'strategies |',len(rows),'notes')
+        print('DJ Studio v1.13 |',len(rules),'strategies |',len(rows),'notes')
         print('默认风格 · 硬核的框架，温柔的内核。先听纯伴奏，定各段 BPM、律动转换、留白和爆点。再选合适的歌词，完整人声跟伴奏拍位保调变速。见 references/music.md「力量和留白」。')
+        print('每版交付前检查人声与伴奏音程，含过门、短试听和返工。按实际听感判断张力与解决，见 references/music.md。')
         if Path('EDM混剪偏好.md').exists():
             print('先读 EDM混剪偏好.md')
         if rows:

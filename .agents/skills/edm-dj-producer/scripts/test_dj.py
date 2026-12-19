@@ -462,7 +462,7 @@ with tempfile.TemporaryDirectory() as tmp:
     save('prep',dict(clips={'A':clip,'B':clip},alternates={'00:10':dict(path='2.wav',fit='kick')}))
     gate('prep')
     stamp=json.loads((folder/'prep.pass').read_text())
-    assert stamp['workflow']=='1.4' and stamp['phraseCheck']==1
+    assert stamp['workflow']=='1.4' and stamp['phraseCheck']==1 and stamp['intervalCheck']==1
     # A legacy, already opened project can use the standalone check without replacing its cards.
     (folder/'old').mkdir()
     save('old/scope',scope)
@@ -679,6 +679,16 @@ with tempfile.TemporaryDirectory() as tmp:
         gate('qa',ok=False,error='实交区间')
     # A complete voice can land on the other side of the backing transition at 1.2s.
     qa['music']['voices']=dict(v1=dict(span=[.3,1.5],heard='tail clear over backing'))
+    save('qa',qa)
+    gate('qa',ok=False,error='人声与伴奏音程')
+    report=dict(voice='held vowel',backing='upper chord',heard='resolves on beat',decision='keep')
+    proof=dict(A=[dict(report,id='v1',at=.6)],B=[dict(report,id='uncut',at=1.6)])
+    for bad in (dict(proof,B=[]),dict(proof,A=[dict(report,id='v1',at=.1)]),
+                dict(proof,A=[dict(report,id='x',at=.6)]),dict(proof,B=[dict(report,id='uncut',at=.3)])):
+        qa['music']['intervals']=bad
+        save('qa',qa)
+        gate('qa',ok=False,error='音程')
+    qa['music']['intervals']=proof
     qa['anchors']={'00:10':dict(id='A',at=.3,phrase='same lyric')}
     save('qa',qa)
     gate('qa',ok=False,error='找回')

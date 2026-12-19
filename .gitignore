@@ -13,3 +13,5 @@ work/
 __pycache__/
 .DS_Store
 EDM混剪偏好.md
+/DJ_Workbench/*.local.md
+*.npz

@@ -68,3 +68,28 @@ def final(notes, lengths, seconds):
         start, end = pair(row, 'span', key)
         require(start < end <= seconds+1e-9 and end-start+1e-9 >= length,
                 key+' 实交区间越界或短于整句，检查混音遮字、淡出和文件结尾')
+
+
+def intervals(notes, sources, card, seconds):
+    """Require listening evidence per take. A dissonant interval alone is no veto."""
+    rows = notes.get('intervals')
+    require(isinstance(rows, dict) and set(rows) == set(sources), '人声与伴奏音程记录须覆盖每个主段及过门')
+    bounds = [0] + [s['at'] for s in card['seams']] + [seconds]
+    for clip, start, end in zip(card['clips'], bounds, bounds[1:]):
+        section = clip['id']
+        edits, checks = sources[section], rows[section]
+        if isinstance(edits, dict) and 'instrumental' in edits:
+            require(checks == [], section+' 纯器乐段的音程记录应为空数组')
+            continue
+        spans = ({x['id']: notes['voices'][x['id']]['span'] for x in edits}
+                 if isinstance(edits, list) else {'uncut': (start, end)})
+        require(isinstance(checks, list), section+' 音程记录须为列表')
+        seen = set()
+        for r in checks:
+            require(isinstance(r, dict), section+' 音程记录格式错误')
+            fields(r, 'id voice backing heard decision')
+            key, t = r['id'], r.get('at')
+            require(key in spans and finite(t) and spans[key][0] <= t < spans[key][1],
+                    section+' 音程听点须落在对应实交人声内')
+            seen.add(key)
+        require(seen == set(spans), section+' 音程记录未覆盖全部人声')

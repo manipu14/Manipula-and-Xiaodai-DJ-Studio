@@ -4,7 +4,7 @@
 
 锁定修改范围前复核本人指出的听点，分别记清已复现、没查到或暂时无法判断的依据。只把已核实要改的点和明确的偏好列入返工。已撤回的听点单独记更正。若旧范围已锁定，保留旧证据，按有效范围新建修订。不能为凑修前修后差异去改原音。
 
-**DJ Studio v1.12 沿用 v1.4 验收格式。** 定好 scope 后运行 `DJ music D`，按[逐段回听](music.md)核[力量和留白](music.md#力量和留白)，在 audit 前完成 music.json。开头、段内、独唱、附加层和换歌都查。新目录首次通过 prep 时锁定流程版本。已有 v1.2 或 v1.3 的 prep.pass 可按原流程复查，保留原证据。新修订另建目录。
+**DJ Studio v1.13 沿用 v1.4 验收格式。** 定好 scope 后运行 `DJ music D`，按[逐段回听](music.md)核[力量和留白](music.md#力量和留白)，在 audit 前完成 music.json。开头、段内、独唱、附加层和换歌都查。新目录首次通过 prep 时锁定流程版本。已有 v1.2 或 v1.3 的 prep.pass 可按原流程复查，保留原证据。新修订另建目录。
 
 采用[编排对照](arrangement.md)的 `remap trace carrykeys omit through` 时，按选用的主法逐项关联试接和 `music.tests`，和其他编曲策略一样检查。`drop_window` 只参与规划。核实际回鼓与接手拍位时重听实交，记录原版与候选各自的听点。
 
@@ -45,6 +45,8 @@ qa 按 `DJ plan` 列出的每个决定在 `qa.json` 的 `music.returns` 记本�
 - review 后、render 前执行 DJ gate D audit。audit.json 按 trials 的键填写，每项含 at（试听秒点）、diagnosis（自己听初稿发现的具体问题）、change（针对成因改了什么）、before 和 after（初稿和修正后相同规格等长 WAV 路径）、recheck（同窗回听与前后各四小节复核结果）、resolved（布尔值）。保留每轮。优先用本轮初稿与再修稿；上轮实际交付可作初稿。已有听后修正并通过的用真实对照，不做凑次数的改动。若复审改变胜者，更新候选重过盲听再用胜者合成。先随音乐数拍再用节拍参照核强拍，关掉参照还要能跟拍。听桥两端能否先承接再交棒，有必要再试短、长两种长度，不能只拉长空白。检查重复口号和人声遮挡。
 
 ## 母带与交付
+
+新工程 prep.pass 含 intervalCheck=1。qa.json 的 music.intervals 必须覆盖全部编排段和每次人声取段，按[人声与伴奏音程](music.md#人声与伴奏音程)填写。旧验收文件不补写，续作时仍按新听法复核。
 
 qa.json 填 master（完整 WAV）、cue（新时间表路径）、fullListen（实际复听版本、设备或单声道限制、范围与问题）、energy（曲线与休息比例）、coverage（各段身份含替补）、openIssues（未解决项数组）。发现问题先修再听。以下字段都用最终版秒数。
 
