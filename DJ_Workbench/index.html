@@ -7,10 +7,13 @@
 <link rel="stylesheet" href="/style.css">
 <script src="/app.js" defer></script>
 </head>
-<body>
+<body class="inLibrary">
 <header>
   <div class="brand"><svg viewBox="0 0 35 30" width="32" height="29" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M3 12v6M10 6v18M17 2v26M24 8v14M31 12v6"/></svg>MIXROOM</div>
+  <span class="homeOnly">多轨工作台</span>
+  <span id="connection" class="homeOnly" role="status">正在连接本机…</span>
   <div class="sep"></div>
+  <button id="home" data-icon="library" title="保存并返回项目库">项目库</button>
   <select id="projects" aria-label="切换工程"></select>
   <button id="new" title="新建空白工程" data-icon="plus">新建</button>
   <button id="copy" title="另存为新工程，沿用同一套音频" data-icon="copy">另存</button>
@@ -23,6 +26,32 @@
   <input id="files" type="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg,.aac,.aif,.aiff,.webm" multiple hidden>
 </header>
 <div id="alert" hidden></div>
+<section id="library" aria-labelledby="libraryTitle">
+  <div class="shelf">
+    <div class="libHeading"><h1 id="libraryTitle">项目库</h1><span class="fill"></span>
+      <button class="primary" id="makeNew" data-icon="plus" disabled>新建工程</button>
+    </div>
+    <section id="resume" hidden>
+      <div id="resumeText">
+        <div class="kicker">最近编辑</div>
+        <h2 id="recentTitle"></h2><p id="recentMeta"></p>
+        <button id="continue" data-icon="arrow">继续编辑</button>
+      </div>
+      <canvas id="overview" aria-hidden="true"></canvas>
+    </section>
+    <div id="blank" hidden><h2>从第一条音轨开始</h2><p>拖入音频，或新建空白工程</p></div>
+    <div class="libHeading" id="libTools">
+      <h2>全部工程</h2><span id="total"></span><span class="fill"></span>
+      <label class="filter" data-icon="search"><input type="search" id="findProject" placeholder="搜索工程" aria-label="搜索工程"></label>
+    </div>
+    <div id="projectTable">
+      <div class="projectGrid legend"><span>工程名称</span><span>轨道</span><span>时长</span><span>速度</span><span>上次编辑</span></div>
+      <div id="projectList"></div>
+    </div>
+    <p id="libraryTip">拖入音频可新建工程，每个文件独立成轨。工程和素材保存在这台 Mac 上。</p>
+    <button id="retry" data-icon="reset" hidden>重新连接</button>
+  </div>
+</section>
 <nav>
   <div class="transport">
     <button id="rewind" class="icon" data-icon="home" title="回到首个片段 ↵"></button>
@@ -111,5 +140,18 @@
 <div id="trimReadout" hidden></div>
 <div id="toast" role="status" hidden></div>
 <dialog id="dialog"><form method="dialog"><h2 id="question"></h2><input id="answer" maxlength="100" required><div><button value="cancel" formnovalidate>取消</button><button value="ok" class="primary">确定</button></div></form></dialog>
+<dialog id="newDialog">
+  <form id="newForm">
+    <h2>新建工程</h2>
+    <label>工程名称<input id="newTitle" required maxlength="100" autocomplete="off" placeholder="输入作品名"></label>
+    <label>节拍网格 · BPM<input type="number" id="newBpm" required min="30" max="300" step="any" value="128"></label>
+    <p>网格只用于对齐，不改变音频速度。</p>
+    <button id="pickAudio" type="button" data-icon="in">选择音频或拖到这里</button>
+    <input id="newFiles" type="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg,.aac,.aif,.aiff,.webm,.opus" multiple hidden>
+    <p id="newHint">可多选，也可以先创建空白工程。</p>
+    <p id="createError" role="alert" hidden></p>
+    <div><button type="button" id="cancelNew">取消</button><button class="primary" id="confirmNew">创建工程</button></div>
+  </form>
+</dialog>
 </body>
 </html>

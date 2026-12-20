@@ -1,4 +1,4 @@
-"""Mixroom 1.2 — localhost only. All times are project seconds relative to origin."""
+"""Mixroom 1.3 — localhost only. All times are project seconds relative to origin."""
 import argparse
 import contextlib
 import fcntl
@@ -9,13 +9,15 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
+import time
 import uuid
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
-from urllib.request import urlopen
+from urllib.request import ProxyHandler, build_opener
 
 HERE = Path(__file__).resolve().parent
 DEFAULT = HERE.parent/'.dj-private'/'MixRoom'
@@ -110,7 +112,7 @@ def save(root,project,create=False):
             with contextlib.suppress(FileExistsError):
                 with (archive/f'{rev:06d}.json').open('xb') as copy:
                     copy.write(f.read_bytes())
-        project=dict(project,revision=rev+1,updated=datetime.now().astimezone().isoformat(timespec='seconds'))
+        project=dict(project,revision=rev+1,updated=datetime.now().astimezone().isoformat(timespec='microseconds'))
         with tempfile.NamedTemporaryFile(dir=f.parent,mode='w',delete=False) as tmp:
             json.dump(project,tmp,ensure_ascii=False,allow_nan=False,indent=2)
             tmp.write('\n')
@@ -124,9 +126,30 @@ def create_project(root,data):
     if base:
         p=dict(base)
     else:
-        p=dict(origin=0,bpm=128,beat=0,tracks=[],notes=[],monitorDb=-5,reference=None)
+        p=dict(origin=0,bpm=data.get('bpm',128),beat=0,tracks=[],notes=[],monitorDb=-5,reference=None)
     p.update(id='mix_'+uuid.uuid4().hex[:12],title=title(data['title']),revision=0)
     return save(root,p,True)
+
+def library_id(root):
+    stat=root.stat()
+    return f'{stat.st_dev}-{stat.st_ino}'
+
+def catalog(root):
+    items=[]
+    unavailable=[]
+    for f in (root/'projects').glob('*.json'):
+        try:
+            p=load(root,f.stem)
+            check(key(p['id'])==f.stem)
+            item={k:p[k] for k in ('id','title','revision','updated')}
+            datetime.fromisoformat(item['updated'])
+            title(item['title'])
+            duration=max((t['start']+t['duration'] for t in p['tracks']),default=0)
+            items.append(dict(item,tracks=len(p['tracks']),duration=duration,bpm=p['bpm'],variable=bool(p.get('barMap'))))
+        except (ValueError,TypeError,KeyError,OSError):
+            unavailable.append(f.stem)
+    items.sort(key=lambda item:datetime.fromisoformat(item['updated']).astimezone(),reverse=True)
+    return dict(app='Mixroom',projects=items,unavailable=unavailable)
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):
@@ -158,12 +181,10 @@ class Handler(BaseHTTPRequestHandler):
             if route in ('/','/index.html','/style.css','/app.js','/icon.svg'):
                 f=HERE/(route[1:] or 'index.html')
                 return self.send(200,f,mimetypes.guess_type(f)[0]+'; charset=utf-8')
+            if route=='/api/ping':
+                return self.send(200,dict(app='Mixroom',library=library_id(root)))
             if route=='/api/projects':
-                items=[]
-                for f in (root/'projects').glob('*.json'):
-                    p=load(root,f.stem)
-                    items.append({k:p[k] for k in ('id','title','revision','updated')})
-                return self.send(200,dict(app='Mixroom',projects=sorted(items,key=lambda p:p['updated'],reverse=True)))
+                return self.send(200,catalog(root))
             if route.startswith('/api/project/'):
                 return self.send(200,load(root,route[13:]))
             if route.startswith('/media/'):
@@ -245,9 +266,36 @@ def changes_since(root,p,rev):
             out[kind].append(result)
     return out
 
+def launch(root,port,should_open):
+    url=f'http://127.0.0.1:{port}/'
+    opener=build_opener(ProxyHandler({}))
+    def running():
+        try:
+            with opener.open(url+'api/ping',timeout=.6) as res:
+                result=json.load(res)
+        except (ValueError,OSError):
+            return False
+        return result==dict(app='Mixroom',library=library_id(root))
+    if not running():
+        proc=subprocess.Popen([sys.executable,'-B',str(HERE/'server.py'),'serve',
+                               '--data',str(root),'--port',str(port)],
+                              start_new_session=True,stdin=subprocess.DEVNULL,
+                              stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,close_fds=True)
+        for _ in range(60):
+            time.sleep(.1)
+            if running():
+                break
+            if proc.poll() is not None:
+                raise SystemExit(f'未能启动本机工作台。请检查端口 {port} 是否已被其他服务占用。')
+        else:
+            raise SystemExit(f'本机工作台尚未就绪，请稍后重新双击启动器。{url}')
+    print(f'Mixroom 已就绪，可关闭终端窗口。{url}',flush=True)
+    if should_open:
+        subprocess.run(['open',url],check=True)
+
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('action',choices=['serve','show','diff','edit'],nargs='?',default='serve')
+    parser.add_argument('action',choices=['launch','serve','show','diff','edit'],nargs='?',default='serve')
     parser.add_argument('--data',type=Path,default=DEFAULT)
     parser.add_argument('--port',type=int,default=17891)
     parser.add_argument('--open',action='store_true')
@@ -260,6 +308,8 @@ def main():
     root=args.data.resolve()
     for d in ('projects','media','history'):
         (root/d).mkdir(parents=True,exist_ok=True)
+    if args.action=='launch':
+        return launch(root,args.port,args.open)
     if args.action!='serve':
         p=load(root,args.project)
         if args.action=='diff':
@@ -277,15 +327,12 @@ def main():
             p=save(root,p)
         print(json.dumps(p,ensure_ascii=False,indent=2))
         return
-    if not list((root/'projects').glob('*.json')):
-        create_project(root,{'title':'新工程'})
     url=f'http://127.0.0.1:{args.port}/'
     try:
         srv=ThreadingHTTPServer(('127.0.0.1',args.port),Handler)
     except OSError:
-        if args.open and json.load(urlopen(url+'api/projects',timeout=2)).get('app')=='Mixroom':
-            subprocess.run(['open',url],check=True)
-            return
+        if args.open:
+            return launch(root,args.port,True)
         raise
     srv.root=root
     print(url,flush=True)

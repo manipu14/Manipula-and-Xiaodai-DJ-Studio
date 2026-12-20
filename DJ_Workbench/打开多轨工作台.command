@@ -1,4 +1,4 @@
 #!/bin/zsh
-cd "${0:A:h}"
+cd "${0:A:h}" || exit 1
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-exec python3 -B server.py serve --open
+exec python3 -B server.py launch --open

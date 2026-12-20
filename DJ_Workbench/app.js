@@ -21,6 +21,10 @@ const glyphs={
 };
 glyphs.cut='M9 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0M8 8l13 12M8 16 21 4';
 glyphs.trash='M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7';
+glyphs.library='M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z';
+glyphs.arrow='M4 12h16m-7-7 7 7-7 7';
+glyphs.search='M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6';
+glyphs.tracks='M3 5h11v4H3zM8 15h13v4H8zM18 5h3v4h-3zM3 15v4';
 function icon(el,name){
   el.querySelector('svg')?.remove();
   const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
@@ -63,7 +67,7 @@ function warn(msg){
   if(!msg)return;
   make('span','',a,msg);
   if(conflict){
-    make('button','',a,'另存我的版本').onclick=()=>create(true);
+    make('button','',a,'另存我的版本').onclick=()=>duplicateProject();
     make('button','',a,'读取新版').onclick=()=>{
       if(confirm('将放弃本页尚未保存的改动，确定读取磁盘上的新版？'))openProject(p.id,true);
     };
@@ -87,6 +91,8 @@ function status(){
   $('undo').disabled=!undo.length||busy;$('redo').disabled=!redo.length||busy;
   $('play').disabled=!ready||busy||!p?.tracks.length;
   clipControls();
+  $('home').disabled=busy;
+  $('makeNew').disabled=$('continue').disabled=busy||!$('connection').classList.contains('online');
   for(const id of ['projects','copy','new','import','mark'])$(id).disabled=busy||!p||(conflict&&id!=='copy');
 }
 function queue(){
@@ -140,12 +146,13 @@ function options(list){
   listing=list;if(p)$('projects').value=p.id;
 }
 async function poll(){
-  if(!p||busy||conflict||dirty||saving||gesture||marker||$('dialog').open)return;
+  if(!p||busy||conflict||dirty||saving||gesture||marker||$('newDialog').open||$('dialog').open)return;
   const old=p;
   try{
     const list=(await api('projects')).projects;
-    if(old!==p||busy||conflict||dirty||saving||gesture||marker)return;
+    if(old!==p||$('newDialog').open||$('dialog').open||busy||conflict||dirty||saving||gesture||marker)return;
     options(list);
+    if($('status').textContent==='本机连接中断')status();
     if(list.find(x=>x.id===p.id)?.revision>p.revision&&!document.activeElement.matches('input:not([type=range]),textarea')){
       if(playing){$('status').textContent='有新版 · 暂停后读取';return;}
       await openProject(p.id,true);toast('已同步另一端保存的修改');
@@ -165,7 +172,8 @@ async function openProject(id,keep=false,source=null){
     }
     p=data;ready=false;conflict=dirty=false;warn('');undo=[];redo=[];closeNote();
     pos=returned=keep?clamp(pos,0,spanEnd()):first();
-    $('projects').value=id;location.hash=id;
+    document.body.classList.remove('inLibrary');
+    $('projects').value=id;setRoute(id);
     document.title=p.title+' · Mixroom';refresh('full');
     let n=0;
     for(const t of all()){
@@ -178,7 +186,7 @@ async function openProject(id,keep=false,source=null){
       draw(t);
     }
     ready=true;paintWaves();inspect();center(false);
-  }catch(e){warn('载入失败，请检查工程并刷新。'+e.message);}
+  }catch(e){setRoute(p?.id||'',true);warn('载入失败，请检查工程并刷新。'+e.message);}
   finally{busy=false;status();}
 }
 function leaveNotes(){
@@ -189,17 +197,17 @@ $('projects').onchange=async e=>{
   const id=e.target.value;e.target.value=p.id;
   if(leaveNotes()&&await flush())await openProject(id);
 };
-async function create(copy){
+async function duplicateProject(){
   if(busy||!p||!leaveNotes())return;
-  const title=await ask(copy?'另存为新工程':'新建空白工程',copy?p.title+' · 副本':'新工程');
-  if(!title||(!(copy&&conflict)&&!await flush()))return;
+  const title=await ask('另存为新工程',p.title+' · 副本');
+  if(!title||(!conflict&&!await flush()))return;
   busy=true;status();pause();
   try{
-    const data=await api('create',{title,copy:copy?p:null});
+    const data=await api('create',{title,copy:p});
     options([data,...listing]);busy=false;await openProject(data.id,false,data);
   }catch(e){busy=false;status();warn(e.message);}
 }
-$('new').onclick=()=>create(false);$('copy').onclick=()=>create(true);
+$('new').onclick=()=>beginNew();$('copy').onclick=()=>duplicateProject();
 
 
 // A single sample clock drives every track and the reference. Read-only media.
@@ -459,7 +467,7 @@ function paintWaves(){p?.tracks.forEach(draw);}
 let frame=0,lastScroll=-1;
 sc.addEventListener('scroll',()=>{
   if(sc.scrollLeft===lastScroll||frame||!p)return;
-  frame=requestAnimationFrame(()=>{lastScroll=sc.scrollLeft;frame=0;ruler();paintWaves();});
+  frame=requestAnimationFrame(()=>{lastScroll=sc.scrollLeft;frame=0;if(p){ruler();paintWaves();}});
 });
 new ResizeObserver(()=>layout()).observe(sc);
 $('compact').onclick=()=>{
@@ -801,10 +809,16 @@ $('import').onclick=()=>$('files').click();
 $('files').onchange=e=>{importFiles([...e.target.files]);e.target.value='';};
 window.ondragover=e=>{e.preventDefault();document.body.classList.add('drop');};
 window.ondragleave=e=>{if(!e.relatedTarget)document.body.classList.remove('drop');};
-window.ondrop=e=>{e.preventDefault();document.body.classList.remove('drop');importFiles([...e.dataTransfer.files]);};
+window.ondrop=e=>{e.preventDefault();document.body.classList.remove('drop');
+  const files=[...e.dataTransfer.files];
+  if(!files.length||busy||$('dialog').open)return;
+  if($('newDialog').open)chooseFiles(files);
+  else if(!p)beginNew(files);
+  else importFiles(files);
+};
 window.onkeydown=e=>{
   if(e.key==='Escape'&&gesture?.cancel){e.preventDefault();gesture.cancel();return;}
-  if(!p||busy||e.target.isContentEditable||e.target.matches('input:not([type=range]),textarea,select')||$('dialog').open||gesture)return;
+  if(!p||busy||e.target.isContentEditable||e.target.matches('input:not([type=range]),textarea,select')||$('newDialog').open||$('dialog').open||gesture)return;
   const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
   if(mod&&k==='z'){e.preventDefault();$(e.shiftKey?'redo':'undo').click();return;}
   if(mod&&k==='s'){e.preventDefault();$('status').click();return;}
@@ -819,13 +833,130 @@ window.onkeydown=e=>{
     e.preventDefault();seek(pos+(k==='arrowleft'?-1:1)*(e.shiftKey?1:.1));
   }
 };
-(async function boot(){
-  status();
+// The library reads only project metadata. Audio is decoded on opening an editor.
+function setRoute(id,replace=false){
+  const hash=id?'#'+id:'';
+  if(location.hash!==hash)history[replace?'replaceState':'pushState'](null,'',location.pathname+location.search+hash);
+}
+function drawOverview(project){
+  const canvas=$('overview'),w=canvas.width=980,h=canvas.height=324,ctx=canvas.getContext('2d');
+  ctx.fillStyle='#c0f9f018';
+  for(let x=0;x<w;x+=w/16)ctx.fillRect(x,0,2,h);
+  if(!project?.tracks.length)return;
+  const tracks=project.tracks,extent=Math.max(...tracks.map(t=>t.start+t.duration)),step=h/tracks.length;
+  const height=Math.min(34,step*.76);
+  tracks.forEach((t,i)=>{
+    ctx.fillStyle=colors[i%colors.length];
+    ctx.fillRect(w*t.start/extent,step*(i+.5)-height/2,Math.max(2,w*t.duration/extent),height);
+  });
+}
+const tempoLabel=item=>item.variable?'变速':item.bpm+' BPM';
+function renderList(){
+  const list=$('projectList'),filter=$('findProject').value.trim().toLowerCase();
+  list.replaceChildren();
+  listing.forEach((item,i)=>{
+    if(!item.title.toLowerCase().includes(filter))return;
+    const row=make('button','projectGrid',list);icon(row,'arrow');
+    const name=make('span','projectName',row),deco=make('i','',name);
+    deco.style.color=colors[i%colors.length];icon(deco,'tracks');
+    make('strong','',name,item.title);make('small','',name,'r'+item.revision);
+    const d=new Date(item.updated);
+    const date=d.getFullYear()+'/'+pad(d.getMonth()+1)+'/'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes());
+    for(const value of [item.tracks+' 轨',fmt(item.duration,false),tempoLabel(item),date])make('span','',row,value);
+    row.onclick=()=>openProject(item.id);
+  });
+  if(!list.childElementCount)make('div','noResults',list,'未找到匹配的工程');
+}
+$('findProject').oninput=renderList;
+let requestNo=0;
+async function loadLibrary(id=''){
+  const n=++requestNo;
   try{
-    const list=(await api('projects')).projects;options(list);
-    const id=location.hash.slice(1);
-    await openProject(list.find(j=>j.id===id)?.id||list[0].id);
-    setInterval(poll,1900);
-  }catch(e){warn('无法连接本机工作台，请重新打开启动文件。'+e.message);}
-})();
+    const data=await api('projects');
+    if(n!==requestNo||busy||p)return;
+    options(data.projects);
+    $('connection').textContent='本机已连接';$('connection').classList.add('online');
+    $('retry').hidden=true;status();
+    const recent=listing[0];
+    $('blank').hidden=!!recent;
+    $('libTools').hidden=$('projectTable').hidden=$('resume').hidden=!recent;
+    $('total').textContent=listing.length;
+    renderList();
+    const issues=data.unavailable?.length?[data.unavailable.length+' 个工程暂时无法读取，原文件仍保留。']:[];
+    if(id&&!listing.some(item=>item.id===id)){
+      issues.push('找不到链接中的工程，请从项目库选择。');setRoute('',true);id='';
+    }
+    warn(issues.join(' '));
+    if(id)return openProject(id);
+    if(!recent)return;
+    $('recentTitle').textContent=recent.title;
+    $('recentMeta').textContent=[recent.tracks+' 轨',fmt(recent.duration,false),tempoLabel(recent),'r'+recent.revision].join('   ·   ');
+    $('continue').onclick=()=>openProject(recent.id);
+    drawOverview(null);
+    const project=await api('project/'+recent.id);
+    if(n===requestNo&&!p)drawOverview(project);
+  }catch(e){
+    if(n!==requestNo||p)return;
+    $('connection').textContent='连接中断';$('connection').classList.remove('online');
+    $('retry').hidden=false;status();
+    warn('请双击「打开多轨工作台.command」，再点重新连接。'+e.message);
+  }
+}
+async function navigate(id=''){
+  const current=p?.id||'';
+  if(busy||gesture||$('newDialog').open||$('dialog').open||!leaveNotes()||!await flush()){
+    setRoute(current,true);return;
+  }
+  if(id&&p&&listing.some(item=>item.id===id))return openProject(id);
+  pause();clearTimeout(timer);p=null;ready=false;selected='';conflict=false;undo=[];redo=[];
+  rows.clear();cache.clear();palette.clear();$('rows').replaceChildren();$('toast').hidden=true;
+  document.body.classList.add('inLibrary');document.title='项目库 · Mixroom';
+  $('findProject').value='';$('library').scrollTop=0;
+  status();setRoute(id);await loadLibrary(id);
+}
+$('home').onclick=()=>navigate();
+window.onhashchange=()=>navigate(location.hash.slice(1));
+function refreshLibrary(){
+  if(!p&&!busy&&!$('newDialog').open)loadLibrary(location.hash.slice(1));
+}
+$('retry').onclick=refreshLibrary;
+window.addEventListener('focus',refreshLibrary);
 
+let pendingFiles=[];
+function chooseFiles(files){
+  pendingFiles=files;
+  if(files.length&&!$('newTitle').value.trim())$('newTitle').value=files[0].name.replace(/\.[^.]+$/,'').slice(0,100);
+  $('newHint').textContent=files.length?'已选 '+files.length+' 个文件，将从 00:00 分轨对齐。':'可多选，也可以先创建空白工程。';
+}
+function beginNew(files=[]){
+  if(busy||conflict||(!p&&$('makeNew').disabled))return;
+  pause();$('newForm').reset();$('createError').hidden=true;chooseFiles(files);
+  $('newDialog').showModal();$('newTitle').select();
+}
+$('makeNew').onclick=()=>beginNew();
+$('pickAudio').onclick=()=>$('newFiles').click();
+$('newFiles').onchange=e=>chooseFiles([...e.target.files]);
+$('newDialog').oncancel=e=>{if($('confirmNew').disabled)e.preventDefault();};
+$('newDialog').onclose=()=>{pendingFiles=[];$('newFiles').value='';};
+$('cancelNew').onclick=()=>$('newDialog').close();
+$('newForm').oninput=()=>{$('createError').hidden=true;};
+$('newForm').onsubmit=async event=>{
+  event.preventDefault();
+  const title=$('newTitle').value.trim(),bpm=$('newBpm').valueAsNumber,files=pendingFiles;
+  const fail=msg=>{$('createError').textContent=msg;$('createError').hidden=false;};
+  if(busy||$('confirmNew').disabled)return;
+  if(!title)return fail('请填写工程名称。');
+  if(files.length>128)return fail('一个工程最多支持 128 条音轨。');
+  $('confirmNew').disabled=$('cancelNew').disabled=true;
+  try{
+    if(!leaveNotes())return;
+    if(!await flush())return fail('当前工程未保存，请先取消并重试保存。');
+    busy=true;status();
+    const project=await api('create',{title,bpm});
+    $('newDialog').close();options([project,...listing]);busy=false;
+    await openProject(project.id,false,project);
+    if(files.length&&p?.id===project.id&&ready)await importFiles(files);
+  }catch(e){fail(e.message);}
+  finally{busy=false;$('confirmNew').disabled=$('cancelNew').disabled=false;status();}
+};
+document.title='项目库 · Mixroom';status();refreshLibrary();setInterval(poll,1900);

@@ -8,7 +8,7 @@ The default sound pairs hard-hitting drums and bass with an intimate vocal or me
 
 ## Mixroom multitrack editor
 
-Run `python3 -B DJ_Workbench/server.py serve --open` on macOS with Python 3.10 or later. The [local editor](DJ_Workbench/README.md) starts with an empty project. Import audio in Chrome to split and trim clips, adjust levels and fades, loop a selection or leave timed notes. Keep the entire `.dj-private/MixRoom` directory when backing up your projects. Audio, edit history and project files stay on your computer.
+On macOS with Python 3.10 or later, double-click [打开多轨工作台.command](打开多轨工作台.command) in the project folder or run `python3 -B DJ_Workbench/server.py launch --open`. The [local editor](DJ_Workbench/README.md) opens the project library. Name a new project and drop in stems, or search for a saved session. The server keeps running when you close Terminal. After restarting your Mac, run the launcher again. Import audio in Chrome to split and trim clips, adjust levels and fades, loop a selection or leave timed notes. Keep the entire `.dj-private/MixRoom` directory when backing up your projects. Audio, edit history and project files stay on your computer.
 
 ## Quick start
 
@@ -165,6 +165,8 @@ Use idea for proposals, tested for trials, revise for requested changes and acce
 For a full mix explicitly approved by the listener, add `--release .dj-private/Session` to the `log` command with status `accepted`. This checks the closed session and records the release path and hash locally. The next `start` checks recent approved files. Keep later edits in separate sessions.
 
 ## Changelog
+
+2026-12-20 · Mixroom v1.3 adds a searchable project library, multi-file project creation, save checks when switching projects and a background launcher.
 
 2026-12-19 · Mixroom v1.2 adds the local multitrack editor, with draggable clip boundaries, explicit delete buttons, undo and revision checks.
 
