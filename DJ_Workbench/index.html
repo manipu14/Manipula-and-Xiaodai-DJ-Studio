@@ -63,6 +63,11 @@
   <div class="bpm"><strong id="tempo">128</strong> BPM</div>
   <div id="compare"><button id="edit" class="on">当前混音</button><button id="ref" title="同一位置播放定稿，使用整段等响补偿">定稿对听</button></div>
   <span class="fill"></span>
+  <div class="flagTools">
+    <button id="flagNow" data-icon="flag" title="在播放头标记衔接 · F" aria-keyshortcuts="F">标记此处</button>
+    <button id="flagRange" title="标记标尺选区" hidden>标记选区</button>
+    <button id="showNotes" title="查看全部标记与留言" aria-label="标记列表"><span>标记列表</span><b id="pendingCount">0</b></button>
+  </div>
   <div class="speaker" data-icon="volume"></div>
   <input type="range" id="monitor" min="-60" max="0" step="1" title="监听音量">
   <output id="monitorDb"></output>
@@ -101,6 +106,7 @@
     <div id="nothing">点击波形或轨道名称，选择要编辑的片段</div>
     <div id="props" hidden>
       <div class="focusname"><i></i><input id="name" maxlength="75" aria-label="音轨名称"><button id="up" data-icon="up" class="icon" title="上移一轨"></button><button id="down" class="icon" data-icon="down" title="下移一轨"></button></div>
+      <button id="flagClip" class="flagClip" data-icon="flag" aria-keyshortcuts="Shift+F"><strong>标记整段</strong><time></time></button>
       <div class="timepair">
         <label>起始位置<input id="start" spellcheck="false" title="分:秒.毫秒，或输入绝对秒数"></label>
         <label>片段长度<input id="duration" spellcheck="false" title="填写时长，按秒或分:秒.毫秒，保持左端不动"></label>
@@ -127,10 +133,10 @@
     </div>
   </div>
   <div class="panel markers">
-    <div class="panelhead"><h2>协作标记</h2><span id="noteCount"></span><span class="fill"></span><button id="mark" data-icon="plus">在此标记</button></div>
+    <div class="panelhead"><h2>协作标记</h2><span id="noteCount"></span><span class="fill"></span><button id="mark" data-icon="plus">留言</button><button id="backClip" data-icon="up" title="回到上方的片段编辑">片段</button></div>
     <form id="comment" hidden>
       <div id="place"></div>
-      <textarea id="text" required rows="3" maxlength="500" placeholder="在这里写想法，小呆能读到…"></textarea>
+      <textarea id="text" required rows="3" maxlength="500" placeholder="例如，换鼓抢了一拍，这段想重做…"></textarea>
       <div><button type="button" id="cancel">取消</button><button class="primary">保存标记</button></div>
     </form>
     <div id="notes"></div>

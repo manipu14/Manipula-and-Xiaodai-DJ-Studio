@@ -260,3 +260,40 @@ body.drop #library,body.drop #pickAudio{outline:2px dashed var(--mint);outline-o
   .inLibrary header>span.homeOnly:not(#connection),#overview{display:none}
   #resume{display:block}.filter input{width:96px}.projectName{gap:7px;font-size:12px}.projectName i{display:none}
 }
+
+/* Clip flags and timeline review */
+.flagTools{display:flex;align-items:center;gap:3px}
+.flagTools button,.flagClip{font-size:12px;color:var(--amber);padding:6px 8px}
+#showNotes{color:var(--ink);gap:5px}
+#pendingCount::before{content:'待查 ';font:11px system-ui}
+#pendingCount{font:600 11px var(--mono);color:var(--amber);background:#ffca701a;border-radius:5px;min-width:20px;padding:3px 5px}
+#flagRange,.flagTools button:hover,.flagClip:hover{background:#ffca7024}
+.focusname{margin-bottom:8px}
+.flagClip{width:100%;gap:5px;margin-bottom:12px;background:#ffca700e;border:1px solid #ffca7045}
+.flagClip time{font:11px var(--mono);margin-left:auto}
+.flagClip.marked{background:#ffca7024;border-color:#ffca7099}
+.flag.interval{height:8px;min-width:4px;transform:none;clip-path:none;background:#ffca7070;border-inline:2px solid var(--amber)}
+.flag.resolved{background:#78968b88;border-color:#86a598}
+.flag:not(.interval){z-index:1}
+.flag.interval:hover,.flag:focus-visible{background:var(--amber)}
+.row.marked .clip::after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;background:var(--amber);box-shadow:0 -1px 3px #302308aa;pointer-events:none}
+.row.marked .trackline small::before{content:'●';color:var(--amber);margin-right:4px}
+.markers .panelhead{position:sticky;top:0;z-index:1;background:var(--bar);padding-block:6px;gap:5px}
+.markers .panelhead button{font-size:12px;gap:2px}
+#noteCount{color:var(--muted);font:11px var(--mono)}
+.note{padding:10px 5px;scroll-margin-top:45px}
+.note.active{background:#ffca700a;box-shadow:inset 2px 0 #ffca70;padding-left:9px}
+.note .noteTitle{gap:3px}
+.note .locate{margin:0;padding:1px 0}
+.note .state{margin-left:auto;color:var(--amber)}
+.note .sourceName{display:block;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.note .noteActions{gap:5px}
+.noteActions button{margin-left:0;background:#262b35;padding:3px 7px}
+.noteActions button:first-child,.note.resolved .state,.note.resolved time{color:var(--mint)}
+.noteActions button:last-child{margin-left:auto;color:#c2a5a7}
+.noteActions button:hover{background:#363e49;color:#fff}
+.note.resolved p{color:var(--muted)}
+#place{overflow-wrap:anywhere}
+@media(max-width:1220px){nav{gap:5px;padding-inline:10px}.flagTools{gap:0}.flagTools button{padding-inline:5px}.bpm{padding-inline:6px}.meters{width:7vw}}
+@media(max-width:1100px){.flagClip time,.note time{font-size:10px}.flagClip{padding-inline:6px}#monitorDb,.speaker{display:none}}
+@media(max-width:990px){.bpm,.meters{display:none}#compare button{padding-inline:6px}}

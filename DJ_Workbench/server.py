@@ -1,4 +1,4 @@
-"""Mixroom 1.3 — localhost only. All times are project seconds relative to origin."""
+"""Mixroom 1.4 — localhost only. All times are project seconds relative to origin."""
 import argparse
 import contextlib
 import fcntl
@@ -87,6 +87,12 @@ def validate(root,p):
         check(key(m['id']) not in markers)
         markers.add(m['id'])
         number(m['at'],0,100800)
+        if m.get('kind')=='transition':
+            check(type(m.get('resolved')) is bool,'标记状态无效')
+            if 'end' in m:
+                check(number(m['end'],0,100800)>m['at'],'标记终点必须晚于起点')
+            if 'sourceName' in m:
+                title(m['sourceName'])
         title(m['text'],500)
         check(not m['track'] or m['track'] in ids,'备注轨道不存在')
 
@@ -229,12 +235,23 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         self.handle_request(True)
 
+def marker_stamp(p,t):
+    minutes,ms=divmod(round((p['origin']+t)*1000),60000)
+    return f'{minutes:02}:{ms//1000:02}.{ms%1000:03}'
+
+def marker_info(p,m):
+    out=dict(m,time=marker_stamp(p,m['at']))
+    if 'end' in m:
+        out['endTime']=marker_stamp(p,m['end'])
+    if m['track']:
+        out['trackName']=next((t['name'] for t in p['tracks'] if t['id']==m['track']),'')
+    return out
+
 def changes_since(root,p,rev):
     check(1<=rev<=p['revision'],'起始版本超出范围')
     old=p if rev==p['revision'] else json.loads((root/'history'/key(p['id'])/f'{rev:06d}.json').read_text())
     def stamp(t):
-        minutes,ms=divmod(round((p['origin']+t)*1000),60000)
-        return f'{minutes:02}:{ms//1000:02}.{ms%1000:03}'
+        return marker_stamp(p,t)
     def fields(a,b,names):
         return {k:[a[k],b[k]] for k in names if a[k]!=b[k]}
     out=dict(project=p['title'],id=p['id'],base=rev,current=p['revision'],
@@ -253,9 +270,9 @@ def changes_since(root,p,rev):
             if kind=='tracks':
                 result['name']=item['name']
             else:
-                result.update(track=item['track'],text=item['text'])
+                result.update(marker_info(p if b else old,item))
             if a and b:
-                defaults=dict(offset=0,edgeIn=0,edgeOut=0,crest=1) if kind=='tracks' else {}
+                defaults=dict(offset=0,edgeIn=0,edgeOut=0,crest=1) if kind=='tracks' else dict(kind=None,end=None,resolved=False,sourceName=None)
                 result['changes']=fields({**defaults,**a},{**defaults,**b},sorted(((set(a)&set(b))|set(defaults))-{'asset'}))
                 if a[clock]!=b[clock]:
                     result['previousTime']=stamp(a[clock])
@@ -295,7 +312,7 @@ def launch(root,port,should_open):
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('action',choices=['launch','serve','show','diff','edit'],nargs='?',default='serve')
+    parser.add_argument('action',choices=['launch','serve','show','diff','edit','markers'],nargs='?',default='serve')
     parser.add_argument('--data',type=Path,default=DEFAULT)
     parser.add_argument('--port',type=int,default=17891)
     parser.add_argument('--open',action='store_true')
@@ -314,6 +331,9 @@ def main():
         p=load(root,args.project)
         if args.action=='diff':
             p=changes_since(root,p,1 if args.revision is None else args.revision)
+        elif args.action=='markers':
+            p=dict(project=p['title'],id=p['id'],revision=p['revision'],
+                   notes=[marker_info(p,m) for m in sorted(p['notes'],key=lambda x:x['at'])])
         elif args.action=='edit':
             if p['revision']!=args.revision:
                 parser.error(f"当前为 r{p['revision']}，请先重读，再传入 --revision")
@@ -322,6 +342,9 @@ def main():
                 t=next(t for t in p['tracks'] if t['id']==args.track)
                 check(set(args.changes)<={'name','db','start','fadeIn','fadeOut','pan','mute','solo','offset','duration'})
                 t.update(args.changes)
+                for m in p['notes']:
+                    if m.get('kind')=='transition' and m['track']==t['id'] and 'end' in m:
+                        m.update(at=t['start'],end=t['start']+t['duration'])
             if args.note:
                 p['notes'].append(dict(id=uuid.uuid4().hex,at=float(args.note[0]),text=args.note[1],track=args.track or ''))
             p=save(root,p)

@@ -1,14 +1,40 @@
 # Manipula & XIAODAI · DJ Studio
 
-A production skill for single-track remixes, DJ edits and mashups. Prepare phrase cards, choose a transition, compare level-matched alternatives and revisit earlier listening notes. The agent instructions and listening interface are in Chinese.
+**A DJ and an AI agent work on the same local timeline.** The DJ cuts clips and marks what sounds off in [Mixroom v1.4](DJ_Workbench/README.md). The agent uses the [DJ Studio skill](.agents/skills/edm-dj-producer/SKILL.md) to inspect those edits and prepare alternatives. The DJ listens, chooses what stays and gives the next round of feedback.
+
+> Keep the beat. Let the singer finish.
+
+At **00:08**, the backing changes from A to B. The drums keep playing. Singer A has two seconds left, so singer B waits until **00:10.250**. The yellow marker covers the whole handoff.
+
+![Mixroom timeline showing the backing change at 8 seconds, a continuous drum track and two staggered vocal clips](docs/mixroom-review.png)
+
+*Mixroom running locally with test signals. The editor, agent instructions and listening interface are in Chinese.*
+
+## How we review a transition
+
+1. **The DJ marks the moment.** Drag across the ruler and choose **标记选区** to flag a fixed time range. To follow a clip as it moves or gets trimmed, select it and press **Shift + F**. Add a listening note and wait for the saved revision number.
+2. **The agent reads the edits.** Give the agent the project name and the last revision you reviewed together. It can read the saved markers and see what you changed by hand. Ask it to check the original phrase, the isolated vocal and the mix before proposing a fix.
+3. **Compare one change by ear.** In this example, keep both vocal clips and the drums in place. Try changing the backing at 00:08, then try it after the last word. [Compare the two edits at matched loudness](#run-a-standalone-listening-test) and listen for both the final syllable and the next downbeat.
+4. **The DJ decides.** Click **回听** to loop the marked passage with up to three seconds on either side. Resolve the note or reopen it. The agent checks similar transitions and [records what worked](#close-the-loop) for the next session. Only the listener can approve the final mix.
+
+## Open Mixroom
+
+On macOS with Python 3.10+, double-click [打开多轨工作台.command](打开多轨工作台.command) or run `python3 -B DJ_Workbench/server.py launch --open` from the project root. Open the library in Chrome, create a project and drop in aligned stems. You can split and trim clips, adjust levels and fades, or search for a saved session. The server keeps running when you close Terminal. Run the launcher again after restarting your Mac.
+
+Run your coding agent separately in the same project folder. A marker saves a note for the agent to read when you ask it to continue. To inspect the handoff yourself, replace `demo` with the project ID after `#` in the editor URL and `1` with the earlier revision number.
+
+```sh
+python3 -B DJ_Workbench/server.py markers --project demo
+python3 -B DJ_Workbench/server.py diff --project demo --revision 1
+```
+
+Both commands are read-only. See the [workbench guide](DJ_Workbench/README.md#两端协作) for editing and handling conflicts. Back up the entire `.dj-private/MixRoom` directory separately to keep your audio, projects and revision history. The public repository contains the tools and examples.
+
+## Making a remix, DJ edit or mashup
 
 Start with the instrumental. Map tempo, groove changes and peak beats, then listen through each peak with the vocals muted. Choose complete lines that support the arrangement and fit their accents to the local beat map while keeping pickups and releases intact.
 
 The default sound pairs hard-hitting drums and bass with an intimate vocal or melodic detail. Use space, changes in tone and shifts in distance to give the music room to breathe. [Listen through the peak](.agents/skills/edm-dj-producer/references/music.md#力量和留白) to hear what carries the emotion as the arrangement opens up.
-
-## Mixroom multitrack editor
-
-On macOS with Python 3.10 or later, double-click [打开多轨工作台.command](打开多轨工作台.command) in the project folder or run `python3 -B DJ_Workbench/server.py launch --open`. The [local editor](DJ_Workbench/README.md) opens the project library. Name a new project and drop in stems, or search for a saved session. The server keeps running when you close Terminal. After restarting your Mac, run the launcher again. Import audio in Chrome to split and trim clips, adjust levels and fades, loop a selection or leave timed notes. Keep the entire `.dj-private/MixRoom` directory when backing up your projects. Audio, edit history and project files stay on your computer.
 
 ## Quick start
 
@@ -165,6 +191,8 @@ Use idea for proposals, tested for trials, revise for requested changes and acce
 For a full mix explicitly approved by the listener, add `--release .dj-private/Session` to the `log` command with status `accepted`. This checks the closed session and records the release path and hash locally. The next `start` checks recent approved files. Keep later edits in separate sessions.
 
 ## Changelog
+
+2026-12-31 · Published Mixroom v1.4 with point, range and clip markers, looped playback around a note, resolve and reopen controls, and a `markers` command for agents.
 
 2026-12-20 · Mixroom v1.3 adds a searchable project library, multi-file project creation, save checks when switching projects and a background launcher.
 

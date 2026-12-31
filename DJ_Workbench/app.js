@@ -25,6 +25,7 @@ glyphs.library='M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z';
 glyphs.arrow='M4 12h16m-7-7 7 7-7 7';
 glyphs.search='M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6';
 glyphs.tracks='M3 5h11v4H3zM8 15h13v4H8zM18 5h3v4h-3zM3 15v4';
+glyphs.flag='M5 21V4c5-4 9 4 15 0v10c-6 4-10-4-15 0';
 function icon(el,name){
   el.querySelector('svg')?.remove();
   const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
@@ -57,7 +58,7 @@ const sc=$('scroll'),track=()=>p?.tracks.find(t=>t.id===selected);
 const all=()=>p.reference?[...p.tracks,p.reference]:p.tracks;
 const first=()=>all().length?Math.min(...all().map(t=>t.start)):0;
 const end=()=>Math.max(0,...all().map(t=>t.start+t.duration));
-const spanEnd=()=>Math.max(10,end(),...p.notes.map(m=>m.at+1));
+const spanEnd=()=>Math.max(10,end(),...p.notes.map(m=>Math.max(m.at+1,m.end??0)));
 function toast(msg){
   $('toast').textContent=msg;$('toast').hidden=false;
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3000);
@@ -91,9 +92,10 @@ function status(){
   $('undo').disabled=!undo.length||busy;$('redo').disabled=!redo.length||busy;
   $('play').disabled=!ready||busy||!p?.tracks.length;
   clipControls();
+  $('showNotes').disabled=busy||!p;
   $('home').disabled=busy;
   $('makeNew').disabled=$('continue').disabled=busy||!$('connection').classList.contains('online');
-  for(const id of ['projects','copy','new','import','mark'])$(id).disabled=busy||!p||(conflict&&id!=='copy');
+  for(const id of ['projects','copy','new','import','mark','flagNow','flagRange'])$(id).disabled=busy||!p||(conflict&&id!=='copy');
 }
 function queue(){
   dirty=true;status();clearTimeout(timer);timer=setTimeout(save,350);
@@ -119,8 +121,19 @@ $('status').onclick=async()=>{if(await flush())toast('已保存到本机 · r'+p
 window.onbeforeunload=e=>{if(dirty||saving||gesture||marker){e.preventDefault();e.returnValue='';}};
 function clipControls(){
   $('cut').disabled=$('remove').disabled=$('deleteClip').disabled=!ready||busy||!track();
+  $('flagClip').disabled=$('cut').disabled||conflict;
 }
 function commit(before,selection=selected){
+  // Only whole-clip flags follow edits. Point notes and ruler ranges stay on the timeline.
+  let moved=false;
+  for(const m of p.notes){
+    if(!isClipFlag(m))continue;
+    const t=p.tracks.find(t=>t.id===m.track);
+    if(t&&(m.at!==t.start||m.end!==t.start+t.duration)){
+      m.at=t.start;m.end=t.start+t.duration;moved=true;
+    }
+  }
+  if(moved)notes();
   if(before===JSON.stringify(p))return;
   undo.push({state:before,selection});if(undo.length>80)undo.shift();redo=[];queue();
 }
@@ -164,7 +177,7 @@ async function openProject(id,keep=false,source=null){
   busy=true;pause();status();
   try{
     const data=source||await api('project/'+id);
-    if(!keep){selected=data.tracks[0]?.id||'';region=null;snap=loop=reference=false;
+    if(!keep){backToClip();selected=data.tracks[0]?.id||'';region=null;snap=loop=reference=false;
       $('zoom').value=0;sc.scrollTo(0,0);cache.clear();palette.clear();}
     else{
       const used=new Set([...data.tracks,data.reference].filter(Boolean).map(t=>t.asset));
@@ -364,6 +377,7 @@ function controls(){
   $('count').textContent=p.tracks.length+' 轨';
   $('format').textContent=reference?'定稿参考 · 只读':'44.1 kHz · 立体声';
   $('hint').textContent=reference?'正在听定稿，切回「当前混音」可听到编辑效果':'B 分割　·　Delete 删除　·　⌘Z 撤销　·　拖两端修剪　·　上角淡入淡出　·　拖中间移动';
+  $('flagRange').hidden=!region;
   $('range').textContent=region?abs(region[0],false)+' – '+abs(region[1],false):'拖标尺选区';icon($('range'),'range');
 }
 $('snap').onclick=()=>{snap=!snap;controls();};
@@ -400,7 +414,13 @@ function ruler(){
   }
   for(const m of p.notes){
     const flag=make('button','flag',r);flag.style.left=m.at*scale+'px';
-    flag.title=abs(m.at)+' · '+m.text;flag.onclick=()=>jump(m);flag.onpointerdown=e=>e.stopPropagation();
+    if(m.end!=null){
+      flag.classList.add('interval');flag.style.width=(m.end-m.at)*scale+'px';
+    }
+    flag.classList.toggle('resolved',!!m.resolved);
+    flag.title=noteTime(m)+' · '+noteSource(m)+' · '+m.text;
+    flag.setAttribute('aria-label',flag.title);
+    flag.onclick=()=>{jump(m);showNote(m);};flag.onpointerdown=e=>e.stopPropagation();
   }
 }
 function layout(focus=false){
@@ -513,10 +533,13 @@ $('cut').onclick=()=>{
   audition(false);
   change(()=>{
     p.tracks.splice(p.tracks.indexOf(t),1,left,right);selected=right.id;
-    for(const m of p.notes)if(m.track===t.id&&m.at>=right.start-.5/ctx.sampleRate)m.track=right.id;
+    for(const m of p.notes)if(m.track===t.id){
+      if(isClipFlag(m))detachFlag(m,t);
+      else if(m.at>=right.start-.5/ctx.sampleRate)m.track=right.id;
+    }
   });
   if(!playing)seek(right.start);
-  reveal(right.id);toast('已分割，当前选中右段 · 按 Delete 删除选中片段');
+  reveal(right.id);toast('已分割，当前选中右段 · 点选要标的片段后按 ⇧F');
 };
 function trim(t,src,mode,delta,magnet){
   const left=mode==='trimStart',o=src.offset||0,len=sourceLength(src),d=src.duration;
@@ -533,7 +556,7 @@ $('deleteClip').onclick=$('remove').onclick=()=>{
   audition(false);
   change(()=>{
     const i=p.tracks.indexOf(t);p.tracks.splice(i,1);
-    for(const m of p.notes)if(m.track===t.id)m.track='';
+    for(const m of p.notes)if(m.track===t.id)detachFlag(m,t);
     if(marker?.track===t.id)marker.track='';
     selected='';
   });
@@ -552,7 +575,7 @@ function showTrim(t,mode,e){
 }
 function pointer(e,t,mode,overview=false){
   if(e.button!==0||busy||gesture||!ready)return;
-  if(t)select(t.id);
+  if(t){select(t.id);if(!overview)backToClip();}
   const x=e.clientX,at=mouseTime(e),initial=t&&{...t},before=JSON.stringify(p);
   const trimming=mode==='trimStart'||mode==='trimEnd';
   const perPixel=overview?sourceLength(t)/$('sourceRange').getBoundingClientRect().width:1/scale;
@@ -634,7 +657,7 @@ function buildRows(){
   p.tracks.forEach((t,i)=>{
     if(!palette.has(t.id))palette.set(t.id,colors[palette.size%colors.length]);
     const row=make('div','row',box);row.dataset.id=t.id;row.style.setProperty('--tone',palette.get(t.id));
-    const head=make('div','head',row);head.onclick=()=>select(t.id);
+    const head=make('div','head',row);head.onclick=()=>{select(t.id);backToClip();};
     const top=make('div','trackline',head);make('small','',top,pad(i+1));make('strong','',top,t.name).title=t.name;
     const bottom=make('div','trackline',head),m=make('button','m',bottom,'M'),s=make('button','s',bottom,'S');
     m.title='静音 · M';s.title='独听，可多选 · S';m.onclick=()=>toggle(t,'mute');s.onclick=()=>toggle(t,'solo');
@@ -673,6 +696,7 @@ function refresh(mode){
 function inspect(){
   const t=track();$('nothing').hidden=!!t;$('props').hidden=!t;$('reset').disabled=!t;
   if(!t)return;
+  flagLabel(t);
   $('props').style.setProperty('--tone',palette.get(t.id));
   $('name').value=t.name;$('start').value=abs(t.start);$('duration').value=fmt(t.duration);
   const a=t.offset||0,b=a+t.duration,len=sourceLength(t);
@@ -741,6 +765,7 @@ for(const [id,d] of [['up',-1],['down',1]])$(id).onclick=()=>change(()=>{
   p.tracks.splice(i+d,0,...p.tracks.splice(i,1));
 });
 function jump(m){
+  if(m.kind==='transition'){loop=false;region=m.end!=null?[m.at,m.end]:null;controls();}
   if(m.track&&rows.has(m.track)){
     select(m.track);reveal(m.track);
   }
@@ -752,33 +777,132 @@ function reveal(id){
   if(top<35)sc.scrollTop+=top-35;
   else if(top+row.offsetHeight>sc.clientHeight)sc.scrollTop+=top+row.offsetHeight-sc.clientHeight;
 }
+// A clip flag is bound until that clip is split or removed. Keep its original window on the ruler.
+function isClipFlag(m){return m.kind==='transition'&&!!m.track&&m.end!=null;}
+function detachFlag(m,t){
+  if(isClipFlag(m))m.sourceName=t.name;
+  m.track='';
+}
+function noteTime(m){return abs(m.at)+(m.end==null?'':' – '+abs(m.end));}
+function noteSource(m){
+  const t=p.tracks.find(t=>t.id===m.track);
+  if(t)return (isClipFlag(m)?'整段 · ':'')+t.name;
+  if(m.sourceName)return '固定区间 · 原片段 '+m.sourceName;
+  return m.end==null?'时间点':'选区';
+}
+function pendingClip(t){return p.notes.find(m=>isClipFlag(m)&&m.track===t.id&&!m.resolved);}
+function flagLabel(t){
+  const btn=$('flagClip'),marked=!!pendingClip(t);
+  btn.classList.toggle('marked',marked);
+  btn.querySelector('strong').textContent=marked?'已标整段':'标记整段';
+  btn.querySelector('time').textContent=noteTime({at:t.start,end:t.start+t.duration});
+  btn.title=(marked?'查看标记':'标记整个选中片段')+' · Shift + F';
+}
+function backToClip(){if(!marker)document.querySelector('aside').scrollTop=0;}
+function showNote(m){
+  const aside=document.querySelector('aside'),list=document.querySelector('.markers');
+  let target=null;
+  for(const el of $('notes').children){
+    const active=!!m&&el.dataset.note===m.id;
+    el.classList.toggle('active',active);
+    if(active)target=el;
+  }
+  const top=(target||list).getBoundingClientRect().top-aside.getBoundingClientRect().top;
+  aside.scrollTop+=top-(target?46:0);
+}
+function editNotes(fn){
+  if(!p||busy||gesture||conflict)return false;
+  const before=JSON.stringify(p),spanBefore=spanEnd();
+  fn();commit(before);notes();
+  if(spanEnd()!==spanBefore)layout();else ruler();
+  return true;
+}
+const flagDefault='衔接待检查';
+function addFlag(at,end,t){
+  if(!ready||busy||gesture||conflict)return;
+  if(marker)return toast('请先保存或取消正在写的备注');
+  const prev=t?pendingClip(t):p.notes.find(m=>m.kind==='transition'&&!m.resolved&&!m.track&&m.at===at&&m.end===end);
+  if(prev){showNote(prev);return toast('已标记，可在列表补充备注');}
+  if(p.notes.length>=2000)return toast('标记已满，请先整理旧标记');
+  if(at>100800||end>100800)return toast('超出工程标记时间范围');
+  const m={id:crypto.randomUUID(),at,track:t?.id||'',kind:'transition',resolved:false,text:flagDefault};
+  if(end!=null)m.end=end;
+  if(editNotes(()=>p.notes.push(m))){
+    showNote(m);toast('已标记'+(t?'整段':end!=null?'选区':'此处')+' · '+noteTime(m));
+  }
+}
+$('flagClip').onclick=()=>{
+  const t=track();if(t)addFlag(t.start,t.start+t.duration,t);
+};
+$('flagNow').onclick=()=>addFlag(round(now()));
+$('flagRange').onclick=()=>{if(region)addFlag(...region);};
+$('showNotes').onclick=()=>showNote();
+$('backClip').onclick=()=>{if(leaveNotes())backToClip();};
+function listenNote(m){
+  const a=Math.max(0,m.at-3),b=Math.min(end(),(m.end??m.at)+3);
+  if(!ready||busy||b<=a)return toast('标记附近没有可播放的素材');
+  pause();jump(m);region=[a,b];loop=true;controls();seek(a);start();
+  toast('循环回听 · 前后各留 3 秒 · Esc 退出循环');
+}
 function closeNote(){marker=null;$('comment').hidden=true;$('text').value='';}
 function writeNote(m){
-  if(busy||marker&&!leaveNotes())return;
-  marker=m?{...m}:{at:round(pos),track:selected,id:crypto.randomUUID(),text:''};
-  const t=p.tracks.find(t=>t.id===marker.track);
-  $('place').textContent=abs(marker.at)+' · '+(t?.name||'全局');
-  $('comment').hidden=false;$('text').value=marker.text;$('text').focus();
+  if(busy||conflict||marker&&!leaveNotes())return;
+  if(!m&&p.notes.length>=2000)return toast('标记已满，请先整理旧标记');
+  marker=m?{...m}:{at:round(now()),track:selected,id:crypto.randomUUID(),text:''};
+  $('place').textContent=noteTime(marker)+' · '+noteSource(marker);
+  $('comment').hidden=false;$('text').value=m?.kind==='transition'&&m.text===flagDefault?'':marker.text;
+  showNote();$('text').focus();
 }
 function notes(){
   const list=$('notes');list.replaceChildren();$('noteCount').textContent=p.notes.length;
+  const pending=p.notes.filter(m=>m.kind==='transition'&&!m.resolved);
+  $('pendingCount').textContent=pending.length;
+  $('showNotes').title=pending.length+' 处待检查 · 查看全部标记与留言';
+  $('showNotes').setAttribute('aria-label','标记列表，'+pending.length+' 处待检查');
+  const marked=new Set(pending.filter(isClipFlag).map(m=>m.track));
+  for(const [id,r] of rows)r.row.classList.toggle('marked',marked.has(id));
+  if(track())flagLabel(track());
   for(const m of [...p.notes].sort((a,b)=>a.at-b.at)){
-    const el=make('div','note',list),title=make('div','',el);
-    make('time','',title,abs(m.at));make('span','',title,p.tracks.find(t=>t.id===m.track)?.name||'全局');
-    make('button','',title,'编辑').onclick=e=>{e.stopPropagation();writeNote(m);};
-    make('p','',el,m.text);el.onclick=()=>jump(m);
+    const el=make('div','note',list),title=make('div','noteTitle',el);
+    el.dataset.note=m.id;el.classList.toggle('resolved',!!m.resolved);
+    const time=make('button','locate',title);make('time','',time,noteTime(m));
+    time.title='定位到标记起点';
+    if(m.kind==='transition')make('span','state',title,m.resolved?'已处理':'待检查');
+    make('div','sourceName',el,noteSource(m)).title=noteSource(m);
+    make('p','',el,m.text);
+    el.onclick=()=>{jump(m);showNote(m);};
+    const bar=make('div','noteActions',el);
+    function action(label,fn){
+      const b=make('button','',bar,label);
+      b.onclick=e=>{e.stopPropagation();fn();};return b;
+    }
+    action('回听',()=>listenNote(m)).title='循环回听标记及前后各 3 秒 · Esc 退出循环';
+    action('备注',()=>writeNote(m));
+    if(m.kind==='transition')action(m.resolved?'重开':'已处理',()=>{
+      if(editNotes(()=>{m.resolved=!m.resolved;}))showNote(m);
+    });
+    action('删除',()=>{
+      if(marker?.id===m.id&&!leaveNotes())return;
+      if(editNotes(()=>{p.notes=p.notes.filter(n=>n.id!==m.id);}))toast('已删除标记 · ⌘Z 撤销');
+    }).title='只删除标记，保留音频片段';
   }
-  if(!p.notes.length)make('div','empty',list,'在播放位置记下想改的地方');
+  if(!p.notes.length)make('div','empty',list,'选中片段按 ⇧F 标记整段，或按 F 标记播放位置');
 }
 $('mark').onclick=()=>writeNote();
 $('cancel').onclick=closeNote;
 $('comment').onsubmit=e=>{
   e.preventDefault();
-  if(!marker||!$('text').value.trim())return;
-  marker.text=$('text').value.trim();
-  if(!p.tracks.some(t=>t.id===marker.track))marker.track='';
-  change(()=>{p.notes=p.notes.filter(m=>m.id!==marker.id).concat(marker);},'level');
-  closeNote();notes();layout();
+  const text=$('text').value.trim();
+  if(!marker||!text)return;
+  let m=p.notes.find(n=>n.id===marker.id);
+  if(!m&&marker.text)return toast('这条标记已被撤销，请先恢复标记');
+  if(editNotes(()=>{
+    if(!m){
+      m={...marker};if(!p.tracks.some(t=>t.id===m.track))m.track='';
+      p.notes.push(m);
+    }
+    m.text=text;
+  })){closeNote();showNote(m);}
 };
 async function importFiles(files){
   if(!p||busy||conflict||!files.length||!await flush())return;
@@ -823,10 +947,13 @@ window.onkeydown=e=>{
   if(mod&&k==='z'){e.preventDefault();$(e.shiftKey?'redo':'undo').click();return;}
   if(mod&&k==='s'){e.preventDefault();$('status').click();return;}
   if(mod||e.altKey)return;
+  const flagFocus=e.target.closest('.markers,.flagTools,.flag,#flagClip');
+  if(flagFocus&&k==='enter'&&e.target.matches('button'))return;
   if((k==='delete'||k==='backspace')&&!e.target.matches('input')){
+    if(flagFocus){e.preventDefault();return;}
     e.preventDefault();if(!e.repeat&&!e.shiftKey)$('deleteClip').click();return;
   }
-  const cmd={' ':'play',enter:'rewind',m:'mute',s:'solo',l:'loop',n:'mark',b:'cut'};
+  const cmd={' ':'play',enter:'rewind',m:'mute',s:'solo',l:'loop',n:'mark',b:'cut',f:e.shiftKey?'flagClip':'flagNow'};
   if(cmd[k]){e.preventDefault();if(!e.repeat)$(cmd[k]).click();}
   if(k==='escape'){loop=false;region=null;line();controls();restart();}
   if(!e.target.matches('input')&&['arrowleft','arrowright'].includes(k)){
